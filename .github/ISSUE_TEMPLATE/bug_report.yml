@@ -1,0 +1,71 @@
+name: Bug Report
+description: Report a bug in magic_location
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. A bug is easier to fix when it names the device, the
+        answer you got and the call that was wrong: `Whereabouts.read` or
+        `Whereabouts.openSettings`. Leave your coordinates out.
+
+  - type: textarea
+    id: description
+    attributes:
+      label: Description
+      description: What went wrong? Name the answer you got and the one you expected.
+    validations:
+      required: true
+
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Steps to Reproduce
+      description: |
+        For example:
+        1. Refuse the permission
+        2. Call `Whereabouts.read()` again
+        3. It answers `unavailable`
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected Behavior
+      description: What did you expect to happen?
+    validations:
+      required: true
+
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Platform
+      options:
+        - Android
+        - iOS
+        - Web
+    validations:
+      required: true
+
+  - type: input
+    id: device
+    attributes:
+      label: Device and system or browser version
+      placeholder: "Pixel 9, Android 16"
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: magic_location Version
+      placeholder: "1.0.0"
+    validations:
+      required: true
+
+  - type: textarea
+    id: flutter-doctor
+    attributes:
+      label: flutter doctor -v
+      render: shell
