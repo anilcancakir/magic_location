@@ -51,6 +51,18 @@ Say in `ios/Runner/Info.plist` why the app reads the location, in the app's own 
 
 The system shows it in its permission prompt, and never shows one without it: `Whereabouts.read` then throws a `StateError` that names the key. The installer does not write it, because the words are the app's. An app in more than one language translates it in `InfoPlist.strings`.
 
+An app that wants iOS to ask a person who allowed only the approximate location for the precise one, on a [precise read](../basics/location.md#precise-readings), also writes why, under a key of its own that it passes as `purposeKey`:
+
+```xml
+<key>NSLocationTemporaryUsageDescriptionDictionary</key>
+<dict>
+  <key>newPlace</key>
+  <string>The exact spot puts your new place in the right street.</string>
+</dict>
+```
+
+A read that passes a key this dictionary does not list throws a `StateError`. Reads without a `purposeKey` need none of it.
+
 The package asks for "while using the app" only. A person can give an approximate location instead of the precise one, and that counts as found.
 
 <a name="android"></a>
@@ -63,7 +75,7 @@ Nothing to do for a default read. The package's own `AndroidManifest.xml` carrie
 | `android.permission.ACCESS_COARSE_LOCATION` | The approximate location. Android asks the person at the first `Whereabouts.read`. |
 | `android.hardware.location` and `.network`, not required | The permission alone would hide the app on Google Play from devices without a location service. |
 
-A default read asks for the approximate permission only, so `accuracyMeters` is about 2000 m: Android blurs an approximate position to an area of about 3 square kilometers. An app that already holds `ACCESS_FINE_LOCATION` gets a finer one.
+A default read asks for the approximate permission only. An approximate position is within a few kilometres at most places, and Android 17 sizes the area by population density, so it can be larger where few people live: read `accuracyMeters`. An app that already holds `ACCESS_FINE_LOCATION` gets a finer one.
 
 An app that reads with [`precise: true`](../basics/location.md#precise-readings) declares the precise permission in its own `android/app/src/main/AndroidManifest.xml`:
 

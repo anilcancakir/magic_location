@@ -4,6 +4,17 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- `Whereabouts.status()` answers a `LocationStatus` (`precise`, `approximate`, `askable`, `refusedForGood`, `switchedOff` or `unsupported`): what a `read` would meet now, without a dialogue and without reading a position. A granted web permission is always `approximate`, and `askable` means that the next `read` may show the system's dialogue.
+- `Whereabouts.read(purposeKey:)`: on a precise read, iOS asks a person who allowed only the approximate location for the precise one, for now, with the text that `NSLocationTemporaryUsageDescriptionDictionary` in `Info.plist` holds under that key. When the person declines, the read goes on with the approximate position; a key that is not listed throws a `StateError`.
+- `LocationFound.isMocked` (a hint that software supplied the position, `null` on the web), `LocationFound.age` (how old the position was when the read answered) and `LocationFound.rounded(decimals)`, which rounds the coordinates.
+- `FakeWhereabouts.currentStatus`, what `status` answers in a test, and `FakeWhereabouts.lastPurposeKey`.
+
+### Changed
+
+- Two `LocationFound` are equal only when `isMocked` is equal too. `age` does not count, so the same position read twice stays equal.
+
 ## [1.0.0] - 2026-12-25
 
 ### Added

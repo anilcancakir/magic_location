@@ -10,6 +10,7 @@ import android.os.Build
 import android.os.CancellationSignal
 import android.os.SystemClock
 import androidx.core.content.ContextCompat
+import androidx.core.location.LocationCompat
 import androidx.core.location.LocationManagerCompat
 import io.flutter.plugin.common.MethodChannel
 
@@ -115,7 +116,13 @@ internal class CurrentLocation(
     /** Null without a position, and for one that does not say how accurate it is. */
     private fun positionOf(location: Location?): Position? =
         location?.takeIf { it.hasAccuracy() }?.let {
-            Position(it.latitude, it.longitude, it.accuracy.toDouble(), it.elapsedRealtimeNanos)
+            Position(
+                latitude = it.latitude,
+                longitude = it.longitude,
+                accuracy = it.accuracy.toDouble(),
+                takenAtNanos = it.elapsedRealtimeNanos,
+                isMocked = LocationCompat.isMock(it),
+            )
         }
 
     private fun describe(position: Position): Map<String, Any> =
@@ -123,7 +130,10 @@ internal class CurrentLocation(
             "latitude" to position.latitude,
             "longitude" to position.longitude,
             "accuracy" to position.accuracy,
-            "age" to (SystemClock.elapsedRealtimeNanos() - position.takenAtNanos) / NANOS_PER_MILLI,
+            // A mock provider may stamp a position ahead of the clock.
+            "age" to
+                ((SystemClock.elapsedRealtimeNanos() - position.takenAtNanos) / NANOS_PER_MILLI).coerceAtLeast(0),
+            "mocked" to position.isMocked,
         )
 
     private companion object {

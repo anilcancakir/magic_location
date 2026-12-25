@@ -5,6 +5,7 @@ import 'dart:js_interop_unsafe';
 import 'package:web/web.dart' as web;
 
 import '../location_reading.dart';
+import '../location_status.dart';
 import 'browser_answer.dart';
 
 /// Reads one position with `navigator.geolocation`, which prompts by itself.
@@ -17,21 +18,20 @@ Future<LocationReading> readFromBrowser({
   required Duration maxAge,
   required bool precise,
 }) {
-  // An insecure page has the API, but it fails there as if the person refused.
-  final web.Navigator navigator = web.window.navigator;
-  if (!web.window.isSecureContext || !navigator.has('geolocation')) {
+  if (!_canLocate) {
     return Future<LocationReading>.value(LocationMissing.unsupported);
   }
 
   final Completer<LocationReading> reading = Completer<LocationReading>();
 
-  navigator.geolocation.getCurrentPosition(
+  web.window.navigator.geolocation.getCurrentPosition(
     ((web.GeolocationPosition position) {
       reading.complete(
         LocationFound(
           latitude: position.coords.latitude.toDouble(),
           longitude: position.coords.longitude.toDouble(),
           accuracyMeters: position.coords.accuracy.toDouble(),
+          age: ageOfBrowserPosition(position.timestamp, DateTime.now()),
         ),
       );
     }).toJS,
@@ -47,6 +47,17 @@ Future<LocationReading> readFromBrowser({
 
   return reading.future;
 }
+
+/// What the next [readFromBrowser] would meet, without prompting.
+Future<LocationStatus> browserStatus() async {
+  if (!_canLocate) return LocationStatus.unsupported;
+
+  return statusForBrowserPermission(await _permission());
+}
+
+/// An insecure page has the API, but it fails there as if the person refused.
+bool get _canLocate =>
+    web.window.isSecureContext && web.window.navigator.has('geolocation');
 
 Future<LocationMissing> _missing(int code) async =>
     missingForBrowserError(code, await _permission());

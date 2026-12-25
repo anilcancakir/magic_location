@@ -43,12 +43,16 @@ void main() {
 | Member | Meaning |
 |:-------|:--------|
 | `answer` | What `read` answers from now on |
+| `currentStatus` | What `status` answers from now on, `LocationStatus.askable` at first |
 | `opensSettings` | What `openSettings` answers, `true` at first |
-| `readCount` | How often `read` was called |
+| `readCount` | How often `read` was called; `status` does not count |
 | `lastReadWasPrecise` | Whether the last `read` passed `precise: true` |
+| `lastPurposeKey` | The `purposeKey` the last `read` passed, `null` before the first one and after a read without one |
 | `openSettingsCount` | How often `openSettings` was called |
 
-The fake answers at once: it has no permission dialog, no timeout and no sharing of calls.
+The fake answers at once: it has no permission dialogue, no timeout and no sharing of calls. `status` and `read` answer apart, so set `currentStatus` and `answer` to match what the test means.
+
+Two `LocationFound` are equal when every field but `age` is, so the same position read twice stays equal. Name `isMocked` in an expected position when the answer has it.
 
 <a name="assertions"></a>
 ## Assertions

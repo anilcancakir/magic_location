@@ -6,6 +6,7 @@ import 'package:flutter/widgets.dart';
 import 'package:magic/magic.dart' show MagicPlatform;
 
 import '../location_reading.dart';
+import '../location_status.dart';
 import 'browser_reading.dart';
 import 'location_source.dart';
 
@@ -18,6 +19,7 @@ class DeviceLocationSource implements LocationSource {
   DeviceLocationSource({
     @visibleForTesting this._isWeb = kIsWeb,
     @visibleForTesting this._browser = readFromBrowser,
+    @visibleForTesting this._browserStatus = browserStatus,
   });
 
   static const MethodChannel _channel = MethodChannel('magic_location');
@@ -34,6 +36,8 @@ class DeviceLocationSource implements LocationSource {
     required bool precise,
   })
   _browser;
+
+  final Future<LocationStatus> Function() _browserStatus;
 
   /// The reading under way, which a second call joins.
   Future<LocationReading>? _reading;
@@ -59,6 +63,7 @@ class DeviceLocationSource implements LocationSource {
     required Duration timeout,
     required Duration maxAge,
     required bool precise,
+    required String? purposeKey,
   }) {
     // 1. Join the reading under way, unless it is coarser than what is asked.
     final Future<LocationReading>? running = _reading;
@@ -67,7 +72,7 @@ class DeviceLocationSource implements LocationSource {
     // 2. A precise read behind a coarse one waits for it, so that there is
     //    never more than one dialogue and one search.
     final Future<LocationReading> next = running == null
-        ? _read(timeout, maxAge, precise)
+        ? _read(timeout, maxAge, precise, purposeKey)
         : running.then(
             (LocationReading coarse) => switch (coarse) {
               // The person just said no, or location is off or not there:
@@ -76,7 +81,7 @@ class DeviceLocationSource implements LocationSource {
               LocationMissing.refusedForGood ||
               LocationMissing.switchedOff ||
               LocationMissing.unsupported => coarse,
-              _ => _read(timeout, maxAge, precise),
+              _ => _read(timeout, maxAge, precise, purposeKey),
             },
           );
     _isPrecise = precise;
@@ -100,6 +105,25 @@ class DeviceLocationSource implements LocationSource {
   }
 
   @override
+  Future<LocationStatus> status() async {
+    if (_isWeb) return _browserStatus();
+    if (!_isPhone) return LocationStatus.unsupported;
+
+    // 1. Services first, in the order of a read.
+    final bool? isOn = await _channel.invokeMethod<bool>('isOn');
+    if (isOn == null) return LocationStatus.unsupported;
+    if (!isOn) return LocationStatus.switchedOff;
+
+    // 2. The permission as it stands; `status` never shows a dialog.
+    final String? answer = await _channel.invokeMethod<String>('status');
+
+    return switch (answer!) {
+      'restricted' => LocationStatus.unsupported,
+      final String name => LocationStatus.values.byName(name),
+    };
+  }
+
+  @override
   Future<bool> openSettings() async {
     if (!_isPhone) return false;
 
@@ -110,6 +134,7 @@ class DeviceLocationSource implements LocationSource {
     Duration timeout,
     Duration maxAge,
     bool precise,
+    String? purposeKey,
   ) async {
     if (_isWeb) {
       // The browser cannot say how accurate its cache is before it answers, so
@@ -130,7 +155,10 @@ class DeviceLocationSource implements LocationSource {
     if (!isOn) return LocationMissing.switchedOff;
 
     // 2. The permission, however long the person takes over the dialogue.
-    final LocationMissing? missing = await _authorize(precise);
+    final LocationMissing? missing = await _authorize(
+      precise,
+      precise ? purposeKey : null,
+    );
     if (missing != null) return missing;
 
     // 3. The position, against the timeout.
@@ -138,11 +166,12 @@ class DeviceLocationSource implements LocationSource {
   }
 
   /// Null once the position may be read.
-  Future<LocationMissing?> _authorize(bool precise) async {
+  Future<LocationMissing?> _authorize(bool precise, String? purposeKey) async {
     try {
       final String? answer = await _channel.invokeMethod<String>(
         'authorize',
-        <String, Object>{'precise': precise},
+        // A key left out reads as null on the native side.
+        <String, Object>{'precise': precise, 'purposeKey': ?purposeKey},
       );
 
       return switch (answer!) {
@@ -152,7 +181,7 @@ class DeviceLocationSource implements LocationSource {
       };
     } on PlatformException catch (error) {
       switch (error.code) {
-        case 'usage_missing' || 'permission_not_declared':
+        case 'usage_missing' || 'permission_not_declared' || 'purpose_missing':
           throw StateError('magic_location: ${error.message}');
         case 'no_activity' || 'interrupted':
           return LocationMissing.unavailable;
@@ -213,5 +242,7 @@ class DeviceLocationSource implements LocationSource {
     latitude: position['latitude']! as double,
     longitude: position['longitude']! as double,
     accuracyMeters: position['accuracy']! as double,
+    isMocked: position['mocked'] as bool?,
+    age: Duration(milliseconds: position['age']! as int),
   );
 }

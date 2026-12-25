@@ -28,3 +28,6 @@ post_install:
     `Whereabouts.read(precise: true)` adds this to its own AndroidManifest.xml:
 
       <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
+
+    On iOS a `purposeKey` passed to such a read needs a text under that key in
+    NSLocationTemporaryUsageDescriptionDictionary in Info.plist.

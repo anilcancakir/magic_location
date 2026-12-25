@@ -10,7 +10,8 @@ const TextStyle _text = TextStyle(color: _ink, fontSize: 16);
 
 void main() => runApp(const ExampleApp());
 
-/// Two buttons that read where the person stands, approximately and precisely.
+/// Shows where the permission stands, and two buttons that read where the person
+/// stands, approximately and precisely.
 class ExampleApp extends StatelessWidget {
   const ExampleApp({super.key});
 
@@ -31,8 +32,8 @@ class ExampleApp extends StatelessWidget {
   }
 }
 
-/// `Whereabouts.read` on a tap, and the settings when only they can change the
-/// answer.
+/// `Whereabouts.status` at start, `Whereabouts.read` on a tap, and the settings
+/// when only they can change the answer.
 class NearMePage extends StatefulWidget {
   const NearMePage({super.key});
 
@@ -42,27 +43,53 @@ class NearMePage extends StatefulWidget {
 
 class _NearMePageState extends State<NearMePage> {
   LocationReading? _reading;
+  LocationStatus? _status;
   bool _isReading = false;
 
-  /// A precise read on Android needs `ACCESS_FINE_LOCATION` in the app's
-  /// manifest, see the example's README.
+  @override
+  void initState() {
+    super.initState();
+    // Asks the person nothing, so it may run before a tap.
+    unawaited(_checkStatus());
+  }
+
+  Future<void> _checkStatus() async {
+    final LocationStatus status = await Whereabouts.status();
+    if (!mounted) return;
+
+    setState(() => _status = status);
+  }
+
+  /// A precise read needs `ACCESS_FINE_LOCATION` in the app's manifest on
+  /// Android and the `exactSpot` purpose key in `Info.plist` on iOS, see the
+  /// example's README.
   Future<void> _read({bool precise = false}) async {
     if (_isReading) return;
     setState(() => _isReading = true);
 
-    final LocationReading reading = await Whereabouts.read(precise: precise);
+    final LocationReading reading = await Whereabouts.read(
+      precise: precise,
+      purposeKey: precise ? 'exactSpot' : null,
+    );
     if (!mounted) return;
 
     setState(() {
       _reading = reading;
       _isReading = false;
     });
+    await _checkStatus();
   }
 
   String _say(LocationReading reading) => switch (reading) {
-    LocationFound(:final latitude, :final longitude, :final accuracyMeters) =>
+    LocationFound(
+      :final latitude,
+      :final longitude,
+      :final accuracyMeters,
+      :final isMocked,
+    ) =>
       '${latitude.toStringAsFixed(3)}, ${longitude.toStringAsFixed(3)} '
-          '(within ${accuracyMeters.round()} m)',
+          '(within ${accuracyMeters.round()} m)'
+          '${isMocked == true ? ', mocked' : ''}',
     LocationMissing.refused => 'You said no. Tap again to be asked again.',
     LocationMissing.refusedForGood => 'Turn it on in the settings.',
     LocationMissing.switchedOff =>
@@ -74,6 +101,7 @@ class _NearMePageState extends State<NearMePage> {
   @override
   Widget build(BuildContext context) {
     final LocationReading? reading = _reading;
+    final LocationStatus? status = _status;
 
     return ColoredBox(
       color: _paper,
@@ -82,6 +110,7 @@ class _NearMePageState extends State<NearMePage> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
+              if (status != null) Text('Status: ${status.name}', style: _text),
               if (reading != null) Text(_say(reading), style: _text),
               const SizedBox(height: 16),
               _Button(

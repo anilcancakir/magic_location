@@ -28,6 +28,8 @@ final class LocationFound implements LocationReading {
     required this.latitude,
     required this.longitude,
     required this.accuracyMeters,
+    this.isMocked,
+    this.age = Duration.zero,
   });
 
   /// Degrees, WGS 84.
@@ -41,15 +43,41 @@ final class LocationFound implements LocationReading {
   /// too.
   final double accuracyMeters;
 
+  /// Whether the device says that software supplied the position instead of its
+  /// own location service. A hint, not proof: iOS reports only positions
+  /// simulated through its own tools. Null where the platform cannot say, which
+  /// is always so on the web.
+  final bool? isMocked;
+
+  /// How old the position was when the read answered. It says something about
+  /// the read, not about the position, so `==` leaves it out: the same position
+  /// read twice stays equal.
+  final Duration age;
+
+  /// This position with [latitude] and [longitude] rounded to [decimals]
+  /// decimals; 3 is about 100 m. [accuracyMeters] stays what the device said
+  /// about the position before rounding.
+  ///
+  /// Throws a [RangeError] for [decimals] outside 0 to 20.
+  LocationFound rounded(int decimals) => LocationFound(
+    latitude: double.parse(latitude.toStringAsFixed(decimals)),
+    longitude: double.parse(longitude.toStringAsFixed(decimals)),
+    accuracyMeters: accuracyMeters,
+    isMocked: isMocked,
+    age: age,
+  );
+
   @override
   bool operator ==(Object other) =>
       other is LocationFound &&
       other.latitude == latitude &&
       other.longitude == longitude &&
-      other.accuracyMeters == accuracyMeters;
+      other.accuracyMeters == accuracyMeters &&
+      other.isMocked == isMocked;
 
   @override
-  int get hashCode => Object.hash(latitude, longitude, accuracyMeters);
+  int get hashCode =>
+      Object.hash(latitude, longitude, accuracyMeters, isMocked);
 }
 
 /// Why there is no position.

@@ -21,8 +21,13 @@ internal object PermissionAnswer {
     ): String =
         when {
             granted -> GRANTED
-            rationale -> REFUSED
-            rationaleSeen -> REFUSED_FOR_GOOD
+            isForGood(rationale, rationaleSeen) -> REFUSED_FOR_GOOD
             else -> REFUSED
         }
+
+    /** Whether a permission that is not granted was refused for the last time. */
+    fun isForGood(
+        rationale: Boolean,
+        rationaleSeen: Boolean,
+    ): Boolean = rationaleSeen && !rationale
 }
