@@ -15,8 +15,15 @@ public final class MagicLocationPlugin: NSObject, FlutterPlugin, CLLocationManag
     return manager
   }()
 
+  /// How long after the app is active again the permission delegate has to
+  /// report, before the dialog counts as dropped.
+  private static let answerDelay: TimeInterval = 1
+
   /// Who waits for the permission dialog. They share the one answer.
   private var authorizing: [FlutterResult] = []
+
+  /// The check for a dropped dialog that is due.
+  private var dropCheck: DispatchWorkItem?
 
   /// Who waits for the one search under way.
   private var fixing: FlutterResult?
@@ -33,7 +40,7 @@ public final class MagicLocationPlugin: NSObject, FlutterPlugin, CLLocationManag
 
   public func detachFromEngine(for registrar: FlutterPluginRegistrar) {
     // A result of an engine that is gone is not answered any more.
-    authorizing = []
+    _ = stopAuthorizing()
     cancel()
   }
 
@@ -79,6 +86,11 @@ public final class MagicLocationPlugin: NSObject, FlutterPlugin, CLLocationManag
       return
     }
 
+    if authorizing.isEmpty {
+      NotificationCenter.default.addObserver(
+        self, selector: #selector(appDidBecomeActive),
+        name: UIApplication.didBecomeActiveNotification, object: nil)
+    }
     authorizing.append(result)
     manager.requestWhenInUseAuthorization()
   }
@@ -87,9 +99,50 @@ public final class MagicLocationPlugin: NSObject, FlutterPlugin, CLLocationManag
     // Also sent as the manager is made, while nobody has answered yet.
     guard manager.authorizationStatus != .notDetermined else { return }
 
+    settle(answer(manager.authorizationStatus))
+  }
+
+  /// iOS can drop the dialog when the person leaves the app, and then calls no
+  /// delegate. The dialog itself also ends with this notification, a moment
+  /// before the delegate reports, so the status is only looked at later.
+  @objc private func appDidBecomeActive() {
+    dropCheck?.cancel()
+    let check = DispatchWorkItem { [weak self] in self?.checkForDroppedDialog() }
+    dropCheck = check
+    DispatchQueue.main.asyncAfter(deadline: .now() + Self.answerDelay, execute: check)
+  }
+
+  private func checkForDroppedDialog() {
+    // Inactive again: the dialog is up, or the app left, and the next
+    // activation checks anew.
+    guard UIApplication.shared.applicationState == .active else { return }
+
+    guard manager.authorizationStatus == .notDetermined else {
+      settle(answer(manager.authorizationStatus))
+      return
+    }
+
+    settle(
+      FlutterError(
+        code: "interrupted", message: "The permission dialog was dropped without an answer.",
+        details: nil))
+  }
+
+  /// Answers everyone who waits for the dialog, once.
+  private func settle(_ reply: Any) {
+    stopAuthorizing().forEach { $0(reply) }
+  }
+
+  /// Forgets the wait for the dialog, so that the next `authorize` asks anew.
+  private func stopAuthorizing() -> [FlutterResult] {
+    dropCheck?.cancel()
+    dropCheck = nil
+    NotificationCenter.default.removeObserver(
+      self, name: UIApplication.didBecomeActiveNotification, object: nil)
+
     let waiting = authorizing
     authorizing = []
-    waiting.forEach { $0(answer(manager.authorizationStatus)) }
+    return waiting
   }
 
   /// iOS never asks twice, so a refusal is for good.
