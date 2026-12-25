@@ -26,8 +26,8 @@ Requires Dart >=3.13 and Flutter >=3.47. Import only the barrel, `package:magic_
 ## Rules
 
 1. Call `Whereabouts.read` from something the person did (a "near me" button), never at start.
-2. Switch over the sealed `LocationReading`: `LocationFound`, `LocationMissing.refused`, `refusedForGood`, `switchedOff`, `unavailable`.
-3. `refused`: explain and let the person tap again; `read` asks again. `refusedForGood`: offer `Whereabouts.openSettings()`, then read again when the person is back. `switchedOff`: say that location services are off; the app's settings page has no switch for them. `unavailable`: offer another way, such as choosing a city.
+2. Switch over the sealed `LocationReading`: `LocationFound`, `LocationMissing.refused`, `refusedForGood`, `switchedOff`, `unavailable`, `unsupported`.
+3. `refused`: explain and let the person tap again; `read` asks again. `refusedForGood`: offer `Whereabouts.openSettings()`, then read again when the person is back. `switchedOff`: say that location services are off; the app's settings page has no switch for them. `unavailable` (no signal, no answer in time, the app left the screen): offer another try. `unsupported` (no location hardware, an iOS restriction, an insecure page, desktop or tvOS): no retry helps, so offer another way, such as choosing a city.
 4. iOS never answers `refused`: any refusal is `refusedForGood`.
 5. Do not treat a position as precise without reading `accuracyMeters`. A default Android read is within about 2 km, and a person who grants an approximate location is within kilometers on a precise read too. Pass `precise: true` (about 100 m) only where the meters matter, such as putting a new place on a map. Android offers an earlier approximate grant the upgrade once per installation; iOS never asks for temporary full accuracy.
 6. Pass `maxAge: Duration.zero` when a position of the last minutes is not good enough; Android itself may still answer with one up to 30 seconds old. Keep the default `timeout` of 15 seconds unless the screen needs less; a precise read indoors on Android can take all of it before it answers its coarser position.

@@ -27,7 +27,7 @@
 | Install | `flutter pub add magic_location`, then the usage string on iOS |
 | Import | `package:magic_location/magic_location.dart` |
 | Entry points | `Whereabouts` (facade), `LocationReading` (`LocationFound`, `LocationMissing`), `FakeWhereabouts` (what `Whereabouts.fake` returns) |
-| Platforms | Android, iOS 15.0 and later, and the web. Other platforms build and answer "unavailable". |
+| Platforms | Android, iOS 15.0 and later, and the web. Other platforms build and answer "unsupported". |
 | Requires | Dart >=3.13, Flutter >=3.47. The app does not have to be a Magic app: there is no provider to register and no Magic boot to wait for. |
 | Dependencies | `magic` (the tvOS check), `web` (the browser), `dowel` (runs the installer). `magic` brings its own, such as `go_router`, `dio` and `flutter_secure_storage`, and their versions must fit the app's |
 | License | MIT |
@@ -59,7 +59,8 @@ Future<String> whereAmI() async {
     LocationMissing.refused => 'Not without your permission.',
     LocationMissing.refusedForGood => 'Turn it on in the settings.',
     LocationMissing.switchedOff => 'Location services are off.',
-    LocationMissing.unavailable => 'Not available here.',
+    LocationMissing.unavailable => 'No position this time, try again.',
+    LocationMissing.unsupported => 'Not available here.',
   };
 }
 ```
@@ -93,10 +94,10 @@ void main() {
 
   test('an app without the location asks for a city', () async {
     final FakeWhereabouts whereabouts = Whereabouts.fake(
-      LocationMissing.unavailable,
+      LocationMissing.unsupported,
     );
 
-    expect(await Whereabouts.read(), LocationMissing.unavailable);
+    expect(await Whereabouts.read(), LocationMissing.unsupported);
     whereabouts.assertRead();
   });
 }

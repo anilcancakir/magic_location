@@ -40,8 +40,8 @@ One `MethodChannel`, `magic_location`. The native halves answer single questions
 
 | Method | Answer |
 |--------|--------|
-| `isOn` | `bool`, or null on a device without a location service |
-| `authorize` `{precise}` | `granted` (approximate at least), `refused`, `refusedForGood` or `restricted`. Shows the dialog when the system still asks and answers after it; on Android a precise one asks fine and coarse together and offers an approximate grant the upgrade once per installation, on iOS `precise` changes nothing. Errors: `usage_missing`, `permission_not_declared` (a `StateError` in Dart), `no_activity`, `interrupted` (`unavailable`; on iOS also a dialog dropped without a callback) |
+| `isOn` | `bool`, or null on a device without a location service (`unsupported` in Dart) |
+| `authorize` `{precise}` | `granted` (approximate at least), `refused`, `refusedForGood` or `restricted` (`unsupported` in Dart). Shows the dialog when the system still asks and answers after it; on Android a precise one asks fine and coarse together and offers an approximate grant the upgrade once per installation, on iOS `precise` changes nothing. Errors: `usage_missing`, `permission_not_declared` (a `StateError` in Dart), `no_activity`, `interrupted` (`unavailable`; on iOS also a dialog dropped without a callback) |
 | `lastFix` `{precise}` | `{latitude, longitude, accuracy, age}` (degrees, meters, milliseconds) of a position the device already knows, or null. Android takes the youngest, for a precise read the youngest within 100 m; iOS knows only one and ignores `precise`, so Dart checks the radius too |
 | `fix` `{precise}` | the same map for a new position, or null when none is found; iOS searches to 100 m either way. Android with `precise` and the fine permission holds an answer past 100 m back, asks GPS and answers the more accurate one |
 | `cancel` | null; the waiting `fix` answers the position it held back, or null. Dart uses it after a timeout, not when the app left the screen |
@@ -74,6 +74,7 @@ Red, green, refactor: write a failing test, the minimum code to pass it, then cl
 | Mistake | Fix |
 |---------|-----|
 | Naming anything `Location` | `magic` exports `package:timezone`, which has one |
+| Answering `unavailable` for what no retry mends | That is `unsupported`; `unavailable` promises that another read may work |
 | Reading `defaultTargetPlatform` alone to know the device | flutter-tvos reports an Apple TV as iOS, where the native half does not exist. Ask `MagicPlatform.isTvOS` first |
 | Cancelling a read when the app turns `inactive` | The permission dialog makes it inactive; only `hidden` and `paused` count |
 | Running the timeout over `authorize` | The person takes as long as they take over the dialog |

@@ -54,6 +54,7 @@ void main() {
       LocationMissing.refusedForGood => 'for good',
       LocationMissing.switchedOff => 'off',
       LocationMissing.unavailable => 'unavailable',
+      LocationMissing.unsupported => 'unsupported',
     };
 
     expect(say(_here), '41.0,29.0,100.0');

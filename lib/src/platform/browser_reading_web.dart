@@ -17,9 +17,15 @@ Future<LocationReading> readFromBrowser({
   required Duration maxAge,
   required bool precise,
 }) {
+  // An insecure page has the API, but it fails there as if the person refused.
+  final web.Navigator navigator = web.window.navigator;
+  if (!web.window.isSecureContext || !navigator.has('geolocation')) {
+    return Future<LocationReading>.value(LocationMissing.unsupported);
+  }
+
   final Completer<LocationReading> reading = Completer<LocationReading>();
 
-  web.window.navigator.geolocation.getCurrentPosition(
+  navigator.geolocation.getCurrentPosition(
     ((web.GeolocationPosition position) {
       reading.complete(
         LocationFound(

@@ -85,9 +85,7 @@ Android drops a permission whose `android:maxSdkVersion` is below the phone's ve
 <a name="web"></a>
 ## Web
 
-`Whereabouts.read` uses `navigator.geolocation`, and the browser shows its own prompt. It works on `https` and on `localhost` only; an insecure page is refused.
-
-Windows, macOS, Linux and tvOS answer `LocationMissing.unavailable`.
+`Whereabouts.read` uses `navigator.geolocation`, and the browser shows its own prompt. It works on `https` and on `localhost` only; an insecure page answers `LocationMissing.unsupported` without a prompt, and so do Windows, macOS, Linux and tvOS.
 
 <a name="related-documentation"></a>
 ## Related Documentation

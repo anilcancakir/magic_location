@@ -87,7 +87,8 @@ A known position answers a precise read only when it is within 100 m. A person c
 | `LocationMissing.refused` | The person said no and the system asks again | Say why you want it; the next `read` asks again |
 | `LocationMissing.refusedForGood` | The person said no and the system will not ask again | Offer `Whereabouts.openSettings()` |
 | `LocationMissing.switchedOff` | Location services are off for the whole device | Say so. The person turns them on in the phone's settings |
-| `LocationMissing.unavailable` | No signal, no answer within `timeout`, no location hardware, a restriction (Screen Time, a managed device), the app not on screen, a permission dialog the system dropped (the next `read` asks again), or an unsupported platform | Offer another way, such as choosing a city |
+| `LocationMissing.unavailable` | No position this time: no signal, no answer within `timeout`, the app not on screen, or a permission dialog the system dropped (the next `read` asks again) | Offer another try, and another way such as choosing a city |
+| `LocationMissing.unsupported` | No position however often you read: Windows, macOS, Linux and tvOS, a device without location hardware, a restriction on iOS (Screen Time, a managed device), a browser without geolocation, or a page that is not on `https` or `localhost` | Offer another way only, and take the "near me" button away |
 
 How a refusal reads on each platform:
 
@@ -115,7 +116,7 @@ Future<LocationReading> newReading() => Whereabouts.read(
 
 `timeout` is how long the search may take. When it passes, the read answers `unavailable`, or on Android the coarser position that a precise search held back. The time the person takes over the permission dialog does not count.
 
-Calls that overlap share one reading, with the arguments of the first, except that a precise call never takes the position of a coarse one: it reads after it, unless the coarse one ended refused or with location services off. A call while the permission dialog is open waits for it. A search ends as `unavailable` when the app leaves the screen, whatever it has found by then.
+Calls that overlap share one reading, with the arguments of the first, except that a precise call never takes the position of a coarse one: it reads after it, unless the coarse one ended refused, unsupported or with location services off. A call while the permission dialog is open waits for it. A search ends as `unavailable` when the app leaves the screen, whatever it has found by then.
 
 On the web, a browser may hide its prompt without an answer, and that `read` then stays open. A call made later than `timeout` does not join it and starts a read of its own, so let the person tap again instead of blocking the button until the first read answers.
 

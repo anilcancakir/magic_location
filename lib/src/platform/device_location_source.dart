@@ -70,11 +70,12 @@ class DeviceLocationSource implements LocationSource {
         ? _read(timeout, maxAge, precise)
         : running.then(
             (LocationReading coarse) => switch (coarse) {
-              // The person just said no, or location is off: asking again in
-              // the same breath would only nag.
+              // The person just said no, or location is off or not there:
+              // asking again in the same breath would only nag.
               LocationMissing.refused ||
               LocationMissing.refusedForGood ||
-              LocationMissing.switchedOff => coarse,
+              LocationMissing.switchedOff ||
+              LocationMissing.unsupported => coarse,
               _ => _read(timeout, maxAge, precise),
             },
           );
@@ -119,12 +120,13 @@ class DeviceLocationSource implements LocationSource {
         precise: precise,
       );
     }
-    if (!_isPhone || _isAway) return LocationMissing.unavailable;
+    if (!_isPhone) return LocationMissing.unsupported;
+    if (_isAway) return LocationMissing.unavailable;
 
     // 1. Services first: with them off, asking for the permission would show
     //    the wrong dialogue, or none.
     final bool? isOn = await _channel.invokeMethod<bool>('isOn');
-    if (isOn == null) return LocationMissing.unavailable;
+    if (isOn == null) return LocationMissing.unsupported;
     if (!isOn) return LocationMissing.switchedOff;
 
     // 2. The permission, however long the person takes over the dialogue.
@@ -145,7 +147,7 @@ class DeviceLocationSource implements LocationSource {
 
       return switch (answer!) {
         'granted' => null,
-        'restricted' => LocationMissing.unavailable,
+        'restricted' => LocationMissing.unsupported,
         final String name => LocationMissing.values.byName(name),
       };
     } on PlatformException catch (error) {

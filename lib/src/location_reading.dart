@@ -7,9 +7,13 @@
 ///     search(latitude, longitude);
 ///   case LocationMissing.refused:
 ///     explain();
-///   case LocationMissing.refusedForGood || LocationMissing.switchedOff:
+///   case LocationMissing.refusedForGood:
 ///     offerSettings();
+///   case LocationMissing.switchedOff:
+///     askToTurnLocationOn();
 ///   case LocationMissing.unavailable:
+///     offerAnotherTry();
+///   case LocationMissing.unsupported:
 ///     askForTheCity();
 /// }
 /// ```
@@ -59,9 +63,16 @@ enum LocationMissing implements LocationReading {
   refusedForGood,
 
   /// Location services are off for the whole device. No permission was asked.
+  /// The page `Whereabouts.openSettings` opens has no switch for them.
   switchedOff,
 
-  /// No signal, no answer in time, no location hardware, a restriction on the
-  /// device, the app not on screen, or a platform the package does not read on.
+  /// No position this time, which another `Whereabouts.read` may mend: no
+  /// signal, no answer in time, the app not on screen, or a permission dialogue
+  /// that went away without an answer.
   unavailable,
+
+  /// No position here however often the app reads: a platform the package does
+  /// not read on, a device without location hardware, a restriction on the
+  /// device (iOS), a browser without geolocation or a page that is not secure.
+  unsupported,
 }

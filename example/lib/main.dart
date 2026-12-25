@@ -65,8 +65,10 @@ class _NearMePageState extends State<NearMePage> {
           '(within ${accuracyMeters.round()} m)',
     LocationMissing.refused => 'You said no. Tap again to be asked again.',
     LocationMissing.refusedForGood => 'Turn it on in the settings.',
-    LocationMissing.switchedOff => 'Location services are off.',
-    LocationMissing.unavailable => 'The location is not available.',
+    LocationMissing.switchedOff =>
+      'Location services are off. Turn them on in the phone\'s settings.',
+    LocationMissing.unavailable => 'No position this time. Try again.',
+    LocationMissing.unsupported => 'There is no location here.',
   };
 
   @override

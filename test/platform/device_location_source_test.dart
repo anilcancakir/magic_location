@@ -59,10 +59,10 @@ void main() {
       expect(phone.calls, <String>['isOn']);
     });
 
-    test('a device without a location service is unavailable', () async {
+    test('a device without a location service is unsupported', () async {
       phone.isOn = null;
 
-      expect(await read(), LocationMissing.unavailable);
+      expect(await read(), LocationMissing.unsupported);
       expect(phone.calls, <String>['isOn']);
     });
 
@@ -70,7 +70,7 @@ void main() {
         in <(String, LocationMissing)>[
           ('refused', LocationMissing.refused),
           ('refusedForGood', LocationMissing.refusedForGood),
-          ('restricted', LocationMissing.unavailable),
+          ('restricted', LocationMissing.unsupported),
         ]) {
       test('$answer reads nothing and answers $missing', () async {
         phone.authorization = answer;
@@ -121,7 +121,7 @@ void main() {
         MagicPlatform.debugTvOSOverride = true;
         debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
 
-        expect(await read(), LocationMissing.unavailable);
+        expect(await read(), LocationMissing.unsupported);
         expect(await source.openSettings(), isFalse);
         expect(phone.calls, isEmpty);
       },
@@ -130,7 +130,7 @@ void main() {
     test('a desktop never opens the channel', () async {
       debugDefaultTargetPlatformOverride = TargetPlatform.linux;
 
-      expect(await read(), LocationMissing.unavailable);
+      expect(await read(), LocationMissing.unsupported);
       expect(await source.openSettings(), isFalse);
       expect(phone.calls, isEmpty);
     });
@@ -322,17 +322,17 @@ void main() {
       expect(phone.count('authorize'), 3);
     });
 
-    for (final LocationMissing no in <LocationMissing>[
-      LocationMissing.refused,
-      LocationMissing.refusedForGood,
-      LocationMissing.switchedOff,
-    ]) {
+    for (final (LocationMissing no, bool? isOn, String authorization)
+        in <(LocationMissing, bool?, String)>[
+          (LocationMissing.refused, true, 'refused'),
+          (LocationMissing.refusedForGood, true, 'refusedForGood'),
+          (LocationMissing.switchedOff, false, 'granted'),
+          (LocationMissing.unsupported, null, 'granted'),
+        ]) {
       test('does not ask again right after a coarse read got $no', () async {
         phone
-          ..isOn = no != LocationMissing.switchedOff
-          ..authorization = no == LocationMissing.switchedOff
-              ? 'granted'
-              : no.name
+          ..isOn = isOn
+          ..authorization = authorization
           ..gates['isOn'] = Completer<void>();
 
         final Future<LocationReading> coarse = read();
