@@ -4,6 +4,8 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-25
+
 ### Added
 
 - `Whereabouts.status()` answers a `LocationStatus` (`precise`, `approximate`, `askable`, `refusedForGood`, `switchedOff` or `unsupported`): what a `read` would meet now, without a dialogue and without reading a position. A granted web permission is always `approximate`, and `askable` means that the next `read` may show the system's dialogue.

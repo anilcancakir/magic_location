@@ -1,7 +1,7 @@
 ---
 name: magic-location
 description: "Read one position, approximate or precise, on Android, iOS and the web through the Whereabouts facade, with the location permission handled and its status readable, and fake it in tests."
-version: 1.0.0
+version: 1.1.0
 when_to_use: "Use when code imports package:magic_location, touches Whereabouts, LocationReading, LocationStatus or FakeWhereabouts, or an app needs 'near me', the user's city or a one-off location reading."
 ---
 

@@ -1,6 +1,6 @@
 Pod::Spec.new do |s|
   s.name             = 'magic_location'
-  s.version          = '1.0.0'
+  s.version          = '1.1.0'
   s.summary          = 'One position for Flutter: the iOS half of magic_location.'
   s.description      = <<-DESC
 Asks for the location while the app is in use and reads one position with CLLocationManager.
