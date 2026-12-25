@@ -2,7 +2,7 @@
 
 One reading of where the person stands for Flutter on Android, iOS and the web (`Whereabouts.read`, approximate unless `precise: true`), with the permission handled, over the package's own native code, with `FakeWhereabouts` for tests. It depends on `magic` for `MagicPlatform.isTvOS` only (no provider, no Magic boot) and on no other location package.
 
-**Version:** 1.0.0 · **Dart:** >=3.13.0 · **Flutter:** >=3.47.0 · The invariant every change keeps: one reading the person asked for, in use only, approximate unless the app asks for a precise one, and never logged.
+**Version:** 1.1.0 · **Dart:** >=3.13.0 · **Flutter:** >=3.47.0 · The invariant every change keeps: one reading the person asked for, in use only, approximate unless the app asks for a precise one, and never logged.
 
 ## Commands
 
