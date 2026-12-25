@@ -34,7 +34,7 @@ Future<void> nearMe(void Function(double latitude, double longitude) search) asy
 - `precise: true` asks for about 100 m: Android requests fine and coarse together and offers an approximate grant the upgrade once per installation, and with the fine permission asks GPS past an answer coarser than 100 m and answers the best position it has by `timeout`; iOS never asks for temporary full accuracy; the web reads with `enableHighAccuracy` and no cache. An approximate grant still answers `LocationFound`.
 - `LocationReading` is sealed: `LocationFound(latitude, longitude, accuracyMeters)` (WGS 84 degrees, meters) or the enum `LocationMissing`: `refused` (asked again next time), `refusedForGood` (only the settings), `switchedOff` (location services off), `unavailable` (no signal, no answer in time, no hardware, restriction, app not on screen, unsupported platform).
 - `Whereabouts.openSettings()` returns `Future<bool>`: the app's page in the settings; false on the web, desktop and tvOS.
-- Throws `StateError` only for a setup mistake (no `NSLocationWhenInUseUsageDescription`, the Android permission removed from the manifest, or `precise: true` without `ACCESS_FINE_LOCATION`).
+- Throws `StateError` only for a setup mistake (no `NSLocationWhenInUseUsageDescription`, the Android permission removed from the manifest, or `precise: true` without `ACCESS_FINE_LOCATION`; a permission dropped by `android:maxSdkVersion` counts as missing).
 
 ## Platforms
 

@@ -97,7 +97,7 @@ How a refusal reads on each platform:
 | Android | A first refusal, or a dialog closed without an answer | A second refusal |
 | Web | A prompt closed without an answer | The site is blocked |
 
-`read` never throws for these. It throws a `StateError` for a setup mistake: an `Info.plist` without `NSLocationWhenInUseUsageDescription`, an Android manifest that removed the location permission, or a precise read without `ACCESS_FINE_LOCATION` in it.
+`read` never throws for these. It throws a `StateError` for a setup mistake: an `Info.plist` without `NSLocationWhenInUseUsageDescription`, an Android manifest that removed the location permission, or a precise read without `ACCESS_FINE_LOCATION` in it. A permission that an `android:maxSdkVersion` drops counts as missing too, see [Installation](../getting-started/installation.md#android).
 
 <a name="timeout-and-recent-positions"></a>
 ## Timeout and Recent Positions

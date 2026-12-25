@@ -48,7 +48,9 @@ internal class LocationPermission(
         if (undeclared != null) {
             result.error(
                 "permission_not_declared",
-                "Add <uses-permission android:name=\"$undeclared\"/> to the app's AndroidManifest.xml.",
+                "Add <uses-permission android:name=\"$undeclared\"/> to the app's AndroidManifest.xml. " +
+                    "If it is there, an android:maxSdkVersion below this Android version drops it, " +
+                    "which another package's manifest can add: put tools:remove=\"android:maxSdkVersion\" on it.",
                 null,
             )
             return

@@ -71,6 +71,17 @@ An app that reads with [`precise: true`](../basics/location.md#precise-readings)
 <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
 ```
 
+Android drops a permission whose `android:maxSdkVersion` is below the phone's version, and `Whereabouts.read` then throws the `StateError` of a missing permission although the line is there. The attribute can also come from another package, such as one for Bluetooth, because Gradle merges its manifest into the app's. Look for it in the merged manifest (the "Merged Manifest" tab of Android Studio) and take it off in the app's own `AndroidManifest.xml`:
+
+```xml
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <uses-permission
+        android:name="android.permission.ACCESS_FINE_LOCATION"
+        tools:remove="android:maxSdkVersion"/>
+</manifest>
+```
+
 <a name="web"></a>
 ## Web
 

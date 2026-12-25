@@ -63,7 +63,8 @@ abstract final class Whereabouts {
   /// for a setup mistake: an `Info.plist` without
   /// `NSLocationWhenInUseUsageDescription`, an Android manifest without the
   /// location permission, or a precise read without `ACCESS_FINE_LOCATION` in
-  /// it.
+  /// it. A permission with a `maxSdkVersion` below the phone's Android version
+  /// counts as not declared.
   static Future<LocationReading> read({
     Duration timeout = const Duration(seconds: 15),
     Duration maxAge = const Duration(minutes: 2),
