@@ -1,0 +1,9 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+  package="com.anilcancakir.magic_location">
+  <!-- Approximate, while the app is in use. No precise and no background. -->
+  <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
+  <!-- The permission alone would hide the app on Google Play from devices
+       without a location service. -->
+  <uses-feature android:name="android.hardware.location" android:required="false"/>
+  <uses-feature android:name="android.hardware.location.network" android:required="false"/>
+</manifest>
