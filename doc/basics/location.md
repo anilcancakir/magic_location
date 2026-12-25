@@ -164,7 +164,7 @@ Future<String> buttonLabel() async {
 
 Windows, macOS, Linux and tvOS answer `unsupported`. `askable` means that the next `read` may show the system's dialogue, not that it will. `approximate` does not rule out a dialogue on a precise read: Android may offer the upgrade, and iOS asks when the read passes a `purposeKey`. `status` never throws for a setup mistake; `read` does. Nothing tells the app when the person changes a setting, so ask again when they come back.
 
-On Android `refusedForGood` can be out of date: a person who picks "Ask every time" in the settings after two refusals is asked again, but the system does not tell the app before it asks. So call `read` on a tap whatever the status is, and offer the settings when `read` itself answers `LocationMissing.refusedForGood`.
+On Android `refusedForGood` can be out of date: a person who picks "Ask every time" in the settings after a refusal is asked again, but the system does not tell the app before it asks. So call `read` on a tap whatever the status is, and offer the settings when `read` itself answers `LocationMissing.refusedForGood`.
 
 <a name="timeout-and-recent-positions"></a>
 ## Timeout and Recent Positions

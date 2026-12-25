@@ -49,7 +49,9 @@ final class LocationFound implements LocationReading {
   /// is always so on the web.
   final bool? isMocked;
 
-  /// How old the position was when the read answered.
+  /// How old the position was when the read answered. It says something about
+  /// the read, not about the position, so `==` leaves it out: the same position
+  /// read twice stays equal.
   final Duration age;
 
   /// This position with [latitude] and [longitude] rounded to [decimals]
@@ -71,12 +73,11 @@ final class LocationFound implements LocationReading {
       other.latitude == latitude &&
       other.longitude == longitude &&
       other.accuracyMeters == accuracyMeters &&
-      other.isMocked == isMocked &&
-      other.age == age;
+      other.isMocked == isMocked;
 
   @override
   int get hashCode =>
-      Object.hash(latitude, longitude, accuracyMeters, isMocked, age);
+      Object.hash(latitude, longitude, accuracyMeters, isMocked);
 }
 
 /// Why there is no position.

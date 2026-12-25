@@ -155,12 +155,7 @@ void main() {
     test('younger than maxAge answers at once', () async {
       expect(
         await read(),
-        const LocationFound(
-          latitude: 1,
-          longitude: 2,
-          accuracyMeters: 100,
-          age: Duration(seconds: 1),
-        ),
+        const LocationFound(latitude: 1, longitude: 2, accuracyMeters: 100),
       );
       expect(phone.count('fix'), 0);
     });
@@ -214,16 +209,18 @@ void main() {
         mocked: true,
       );
 
+      final LocationReading reading = await read();
+
       expect(
-        await read(),
+        reading,
         const LocationFound(
           latitude: 1,
           longitude: 2,
           accuracyMeters: 100,
           isMocked: true,
-          age: Duration(seconds: 1),
         ),
       );
+      expect((reading as LocationFound).age, const Duration(seconds: 1));
     });
   });
 

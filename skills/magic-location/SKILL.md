@@ -40,7 +40,7 @@ Requires Dart >=3.13 and Flutter >=3.47. Import only the barrel, `package:magic_
 
 ## Testing
 
-Call `final whereabouts = Whereabouts.fake(answer);` and put the device back with `Whereabouts.unfake()` in `tearDown`: the fake is a static that `Magic.flush()` does not clear. Change `whereabouts.answer` between calls, set `opensSettings` and `currentStatus` (what `status` answers, `askable` at first), assert with `assertRead()`, `assertPreciseRead()`, `assertNothingRead()`, `assertSettingsOpened()`, or read `readCount` (not moved by `status`), `lastReadWasPrecise`, `lastPurposeKey` and `openSettingsCount`. `age` and `isMocked` take part in `==`.
+Call `final whereabouts = Whereabouts.fake(answer);` and put the device back with `Whereabouts.unfake()` in `tearDown`: the fake is a static that `Magic.flush()` does not clear. Change `whereabouts.answer` between calls, set `opensSettings` and `currentStatus` (what `status` answers, `askable` at first), assert with `assertRead()`, `assertPreciseRead()`, `assertNothingRead()`, `assertSettingsOpened()`, or read `readCount` (not moved by `status`), `lastReadWasPrecise`, `lastPurposeKey` and `openSettingsCount`. `isMocked` takes part in `==`, `age` does not.
 
 ```dart
 import 'package:flutter_test/flutter_test.dart';

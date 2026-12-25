@@ -40,7 +40,7 @@ final class FakeWhereabouts implements LocationSource {
     required Duration timeout,
     required Duration maxAge,
     required bool precise,
-    required String? purposeKey,
+    String? purposeKey,
   }) async {
     _readCount++;
     _lastReadWasPrecise = precise;

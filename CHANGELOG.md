@@ -13,7 +13,7 @@ All notable changes to this project will be documented in this file.
 
 ### Changed
 
-- Two `LocationFound` are equal only when `isMocked` and `age` are equal too, so two positions at the same spot with different ages are no longer equal.
+- Two `LocationFound` are equal only when `isMocked` is equal too. `age` does not count, so the same position read twice stays equal.
 
 ## [1.0.0] - 2026-12-25
 

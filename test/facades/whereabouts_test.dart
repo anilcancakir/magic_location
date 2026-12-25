@@ -67,14 +67,14 @@ void main() {
         longitude: -29.988,
         accuracyMeters: 12,
         isMocked: false,
-        age: Duration(seconds: 3),
       ),
     );
+    expect(exact.rounded(3).age, const Duration(seconds: 3));
     expect(() => exact.rounded(21), throwsRangeError);
     expect(() => exact.rounded(-1), throwsRangeError);
   });
 
-  test('the mock flag and the age tell two positions apart', () {
+  test('the mock flag tells two positions apart, the age does not', () {
     const LocationFound mocked = LocationFound(
       latitude: 41,
       longitude: 29,
@@ -92,8 +92,8 @@ void main() {
     expect(_here.age, Duration.zero);
     expect(mocked, isNot(_here));
     expect(mocked.hashCode, isNot(_here.hashCode));
-    expect(old, isNot(_here));
-    expect(old.hashCode, isNot(_here.hashCode));
+    expect(old, _here);
+    expect(old.hashCode, _here.hashCode);
   });
 
   test('a fake stands in until unfake', () async {

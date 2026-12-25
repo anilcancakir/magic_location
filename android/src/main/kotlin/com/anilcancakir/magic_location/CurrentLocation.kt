@@ -130,7 +130,9 @@ internal class CurrentLocation(
             "latitude" to position.latitude,
             "longitude" to position.longitude,
             "accuracy" to position.accuracy,
-            "age" to (SystemClock.elapsedRealtimeNanos() - position.takenAtNanos) / NANOS_PER_MILLI,
+            // A mock provider may stamp a position ahead of the clock.
+            "age" to
+                ((SystemClock.elapsedRealtimeNanos() - position.takenAtNanos) / NANOS_PER_MILLI).coerceAtLeast(0),
             "mocked" to position.isMocked,
         )
 

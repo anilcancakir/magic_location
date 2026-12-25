@@ -52,7 +52,7 @@ void main() {
 
 The fake answers at once: it has no permission dialogue, no timeout and no sharing of calls. `status` and `read` answer apart, so set `currentStatus` and `answer` to match what the test means.
 
-Two `LocationFound` are equal only when every field is, `age` and `isMocked` included. An expected position names both when the code under test compares with `==`.
+Two `LocationFound` are equal when every field but `age` is, so the same position read twice stays equal. Name `isMocked` in an expected position when the answer has it.
 
 <a name="assertions"></a>
 ## Assertions
