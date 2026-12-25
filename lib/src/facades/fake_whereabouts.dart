@@ -3,7 +3,7 @@ import '../platform/location_source.dart';
 
 /// The device `Whereabouts.fake` installs: a test says what it answers and
 /// asserts on what the app asked for.
-class FakeWhereabouts implements LocationSource {
+final class FakeWhereabouts implements LocationSource {
   FakeWhereabouts(this.answer);
 
   /// What `Whereabouts.read` answers from now on.
