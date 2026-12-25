@@ -1,6 +1,6 @@
 # magic_location
 
-> One reading of where the person stands, approximate unless the app asks for a precise one, for Flutter apps on Android, iOS and the web: `Whereabouts.read` asks for the permission, reads one position and stops, or answers why not. `Whereabouts.fake` stands in for the device in a test.
+> One reading of where the person stands, approximate unless the app asks for a precise one, for Flutter apps on Android, iOS and the web: `Whereabouts.read` asks for the permission, reads one position and stops, or answers why not. `Whereabouts.status` says where the permission stands without asking. `Whereabouts.fake` stands in for the device in a test.
 
 **Stack**: Flutter >=3.47.0 · Dart >=3.13.0 · Runtime deps: magic (`MagicPlatform.isTvOS` only), web; dowel runs the installer. Needs no provider and no Magic boot; the dependencies of `magic` (`go_router`, `dio`, `flutter_secure_storage` and others) must fit the app's versions.
 
@@ -12,6 +12,7 @@ flutter pub add magic_location
 
 - iOS: add `NSLocationWhenInUseUsageDescription` to `ios/Runner/Info.plist`.
 - Android: nothing for a default read; `ACCESS_COARSE_LOCATION` is in the package's manifest. For `precise: true` the app declares `ACCESS_FINE_LOCATION` in its own manifest. There is no provider to register.
+- iOS with `read(precise: true, purposeKey: ...)`: add `NSLocationTemporaryUsageDescriptionDictionary` to `Info.plist` with a text under that key.
 
 ```dart
 import 'package:magic_location/magic_location.dart';
@@ -30,25 +31,28 @@ Future<void> nearMe(void Function(double latitude, double longitude) search) asy
 
 ## API
 
-- `Whereabouts.read({Duration timeout = 15 s, Duration maxAge = 2 min, bool precise = false})` returns `Future<LocationReading>`: asks for the permission when it was never answered (in use only), then one position. A known position younger than `maxAge` answers at once (on a precise read only when within 100 m); `Duration.zero` always starts a search, which Android itself may still answer with a position up to 30 s old. `timeout` bounds the search, not the permission dialog. Overlapping calls share one reading, except that a precise call reads after a coarse one.
-- `precise: true` asks for about 100 m: Android requests fine and coarse together and offers an approximate grant the upgrade once per installation, and with the fine permission asks GPS past an answer coarser than 100 m and answers the best position it has by `timeout`; iOS never asks for temporary full accuracy; the web reads with `enableHighAccuracy` and no cache. An approximate grant still answers `LocationFound`.
-- `LocationReading` is sealed: `LocationFound(latitude, longitude, accuracyMeters)` (WGS 84 degrees, meters) or the enum `LocationMissing`: `refused` (asked again next time), `refusedForGood` (only the settings), `switchedOff` (location services off), `unavailable` (a retry may mend it: no signal, no answer in time, app not on screen, permission dialog dropped), `unsupported` (no retry mends it: no location hardware, iOS restriction, browser without geolocation or an insecure page, other platforms).
+- `Whereabouts.read({Duration timeout = 15 s, Duration maxAge = 2 min, bool precise = false, String? purposeKey})` returns `Future<LocationReading>`: asks for the permission when it was never answered (in use only), then one position. A known position younger than `maxAge` answers at once (on a precise read only when within 100 m); `Duration.zero` always starts a search, which Android itself may still answer with a position up to 30 s old. `timeout` bounds the search, not the permission dialogue. Overlapping calls share one reading, except that a precise call reads after a coarse one.
+- `precise: true` asks for about 100 m: Android requests fine and coarse together and offers an approximate grant the upgrade once per installation, and with the fine permission asks GPS past an answer coarser than 100 m and answers the best position it has by `timeout`; the web reads with `enableHighAccuracy` and no cache. An approximate grant still answers `LocationFound`.
+- `purposeKey` (iOS, precise reads only; other platforms ignore it): a key under `NSLocationTemporaryUsageDescriptionDictionary` in `Info.plist`. A person who allowed only the approximate location is asked for the precise one, temporarily, on each such read while the accuracy is reduced. Null never asks. Declined: the read goes on with the approximate position. A missing key throws `StateError`.
+- `LocationReading` is sealed: `LocationFound(latitude, longitude, accuracyMeters, {bool? isMocked, Duration age})` (WGS 84 degrees, metres) or the enum `LocationMissing`: `refused` (asked again next time), `refusedForGood` (only the settings), `switchedOff` (location services off), `unavailable` (a retry may mend it: no signal, no answer in time, app not on screen, permission dialogue dropped), `unsupported` (no retry mends it: no location hardware, iOS restriction, browser without geolocation or an insecure page, other platforms).
+- `LocationFound.age`: how old the position was when the read answered. `isMocked`: a hint, not proof, that software supplied the position; iOS flags only positions simulated by software through Core Location; null on the web. `rounded(decimals)` rounds latitude and longitude (3 is about 100 m), leaves `accuracyMeters`, and throws `RangeError` outside 0 to 20. Both `age` and `isMocked` take part in `==`.
+- `Whereabouts.status()` returns `Future<LocationStatus>`, with no dialogue and no position: `precise`, `approximate` (a granted web permission is always this one), `askable` (the next `read` may show the dialogue), `refusedForGood`, `switchedOff`, `unsupported`. It never throws for a setup mistake.
 - `Whereabouts.openSettings()` returns `Future<bool>`: the app's page in the settings; false on the web, desktop and tvOS.
-- Throws `StateError` only for a setup mistake (no `NSLocationWhenInUseUsageDescription`, the Android permission removed from the manifest, or `precise: true` without `ACCESS_FINE_LOCATION`; a permission dropped by `android:maxSdkVersion` counts as missing).
+- `read` throws `StateError` only for a setup mistake (no `NSLocationWhenInUseUsageDescription`, a `purposeKey` missing from `Info.plist`, the Android permission removed from the manifest, or `precise: true` without `ACCESS_FINE_LOCATION`; a permission dropped by `android:maxSdkVersion` counts as missing).
 
 ## Platforms
 
-- Android: `LocationManager`, no Google Play services; a default read uses the approximate permission, accuracy about 2 km. iOS 15.0 and later: `CLLocationManager.requestLocation`, about 100 m, a reduced-accuracy grant counts as found, any refusal is `refusedForGood`, a dialog iOS drops is `unavailable`. Web: `navigator.geolocation` on `https` or `localhost`. Windows, macOS, Linux and tvOS answer `unsupported`.
+- Android: `LocationManager`, no Google Play services; a default read uses the approximate permission, within a few kilometres at most places, and Android 17 sizes the area by population density, so it can be larger where few people live. iOS 15.0 and later: `CLLocationManager.requestLocation`, about 100 m, a reduced-accuracy grant counts as found, any refusal is `refusedForGood`, a permission dialogue iOS drops is `unavailable`. Web: `navigator.geolocation` on `https` or `localhost`. Windows, macOS, Linux and tvOS answer `unsupported`.
 - No tracking, no background, no geocoding, no maps, no geofences. Nothing is logged.
 
 ## Testing API
 
-- `Whereabouts.fake(LocationReading answer)` returns a `FakeWhereabouts` until `Whereabouts.unfake()`; set `answer` and `opensSettings`, read `readCount`, `lastReadWasPrecise` and `openSettingsCount`, assert with `assertRead()`, `assertPreciseRead()`, `assertNothingRead()`, `assertSettingsOpened()`.
+- `Whereabouts.fake(LocationReading answer)` returns a `FakeWhereabouts` until `Whereabouts.unfake()`; set `answer`, `opensSettings` and `currentStatus` (default `askable`), read `readCount` (not moved by `status`), `lastReadWasPrecise`, `lastPurposeKey` and `openSettingsCount`, assert with `assertRead()`, `assertPreciseRead()`, `assertNothingRead()`, `assertSettingsOpened()`.
 
 ## Rules for agents
 
 - Import only `package:magic_location/magic_location.dart`; everything under `src/` is private.
 - Call `read` from something the person did.
 - Handle all of `LocationReading`; offer `openSettings` only for `refusedForGood`.
-- Do not treat `accuracyMeters` as fine: it can be kilometers, on a precise read too.
-- Pass `precise: true` only where the meters matter.
+- Do not treat `accuracyMeters` as fine: it can be kilometres, on a precise read too.
+- Pass `precise: true`, and a `purposeKey` with it, only where the metres matter.

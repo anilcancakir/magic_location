@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="https://raw.githubusercontent.com/anilcancakir/magic_location/master/.github/logo.png" width="120" alt="Magic Location logo" />
+</p>
+
 <h1 align="center">Magic Location</h1>
 
 <p align="center">
@@ -26,7 +30,7 @@
 | Package | [`magic_location`](https://pub.dev/packages/magic_location) |
 | Install | `flutter pub add magic_location`, then the usage string on iOS |
 | Import | `package:magic_location/magic_location.dart` |
-| Entry points | `Whereabouts` (facade), `LocationReading` (`LocationFound`, `LocationMissing`), `FakeWhereabouts` (what `Whereabouts.fake` returns) |
+| Entry points | `Whereabouts` (facade), `LocationReading` (`LocationFound`, `LocationMissing`), `LocationStatus`, `FakeWhereabouts` (what `Whereabouts.fake` returns) |
 | Platforms | Android, iOS 15.0 and later, and the web. Other platforms build and answer "unsupported". |
 | Requires | Dart >=3.13, Flutter >=3.47. The app does not have to be a Magic app: there is no provider to register and no Magic boot to wait for. |
 | Dependencies | `magic` (the tvOS check), `web` (the browser), `dowel` (runs the installer). `magic` brings its own, such as `go_router`, `dio` and `flutter_secure_storage`, and their versions must fit the app's |
@@ -67,17 +71,47 @@ Future<String> whereAmI() async {
 
 `read` asks for the permission when it was never answered (while the app is in use only), reads one position and stops. A recent position younger than `maxAge` (2 minutes) answers at once, the search is bounded by `timeout` (15 seconds), and calls that overlap share one reading. Nothing is tracked and nothing runs in the background.
 
+A `LocationFound` has `latitude`, `longitude`, `accuracyMeters`, `age` (how old the position was when the read answered) and `isMocked` (whether the device says software supplied it: a hint, not proof, and null on the web). `rounded(3)` rounds the coordinates to about 100 m and leaves `accuracyMeters` as the device said it.
+
 `read(precise: true)` asks for a position within about 100 m, for example to put a new place on a map. On Android, declare the permission in the app's own `android/app/src/main/AndroidManifest.xml` first, or the read throws a `StateError`:
 
 ```xml
 <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
 ```
 
-A person may still grant the approximate location only, so read `accuracyMeters`.
+On iOS, a read that passes a `purposeKey` asks a person who allowed only the approximate location for the precise one, for now. The key names a text in `ios/Runner/Info.plist`:
 
-`Whereabouts.openSettings()` opens the app's page in the phone's settings for `refusedForGood`. It is not called `Location` because `magic` exports `package:timezone`, which has a `Location` of its own.
+```xml
+<key>NSLocationTemporaryUsageDescriptionDictionary</key>
+<dict>
+  <key>newPlace</key>
+  <string>The exact spot puts your new place in the right street.</string>
+</dict>
+```
 
-On Android a default read asks for the approximate permission only, so a position is within about 2 km there; on iOS it asks for about 100 m. The [location page](https://anilcancakir.com/magic/docs/location/basics/location) covers each answer per platform.
+```dart
+import 'package:magic_location/magic_location.dart';
+
+Future<LocationReading> exactSpot() =>
+    Whereabouts.read(precise: true, purposeKey: 'newPlace');
+```
+
+Without a `purposeKey` iOS never asks. A key that `Info.plist` does not list throws a `StateError`, and a person who declines still gets the approximate position. The grant is temporary and iOS decides how long it lasts. iOS asks again on each precise read with a key while the accuracy is reduced, where Android offers its upgrade once per installation, so pass the key only where the metres matter.
+
+A person may still grant the approximate location only, so read `accuracyMeters`. A default read asks Android for the approximate permission only: such a position is within a few kilometres at most places, and Android 17 sizes the area by population density, so it can be larger where few people live. On iOS a default read asks for about 100 m.
+
+`Whereabouts.openSettings()` opens the app's page in the phone's settings for `refusedForGood`. It is not called `Location` because `magic` exports `package:timezone`, which has a `Location` of its own. The [location page](https://anilcancakir.com/magic/docs/location/basics/location) covers each answer per platform.
+
+## Status
+
+```dart
+import 'package:magic_location/magic_location.dart';
+
+Future<bool> canOfferNearMe() async =>
+    await Whereabouts.status() != LocationStatus.unsupported;
+```
+
+`Whereabouts.status()` says what a `read` would meet now, without a dialogue and without reading a position: `precise`, `approximate`, `askable` (the next `read` may show the dialogue), `refusedForGood`, `switchedOff` or `unsupported`.
 
 ## Privacy
 
@@ -103,7 +137,7 @@ void main() {
 }
 ```
 
-See the [testing guide](https://anilcancakir.com/magic/docs/location/guides/testing).
+The fake answers `status` from `currentStatus` and records the last `purposeKey` in `lastPurposeKey`. See the [testing guide](https://anilcancakir.com/magic/docs/location/guides/testing).
 
 ## For AI coding agents
 
@@ -114,8 +148,11 @@ See the [testing guide](https://anilcancakir.com/magic/docs/location/guides/test
 | Add `NSLocationWhenInUseUsageDescription` before the first run on iOS | Without it `read` throws a `StateError`. |
 | Switch over all of `LocationReading` | Each `LocationMissing` asks for a different next step. |
 | Call `openSettings` for `refusedForGood` only | For `refused` the system still asks, on the next `read`. |
-| Do not treat `accuracyMeters` as fine | An approximate permission gives kilometers, on a precise read too. |
-| Pass `precise: true` only where the meters matter | It asks the person for more, and Android needs `ACCESS_FINE_LOCATION` in the app's manifest. |
+| Do not treat `accuracyMeters` as fine | An approximate permission gives kilometres, on a precise read too. |
+| Pass `precise: true` only where the metres matter | It asks the person for more, and Android needs `ACCESS_FINE_LOCATION` in the app's manifest. |
+| Pass `purposeKey` only with such a read | iOS asks again on each one while the accuracy is reduced. |
+| Use `status` to choose what to show | It shows no dialogue and reads no position. |
+| Do not treat `isMocked` as proof | It is a hint, and null on the web. |
 
 ## Links
 
