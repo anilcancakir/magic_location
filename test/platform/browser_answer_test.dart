@@ -19,4 +19,29 @@ void main() {
     expect(missingForBrowserError(2, 'granted'), LocationMissing.unavailable);
     expect(missingForBrowserError(3, 'granted'), LocationMissing.unavailable);
   });
+
+  for (final (String? permission, LocationStatus status)
+      in <(String?, LocationStatus)>[
+        ('granted', LocationStatus.approximate),
+        ('denied', LocationStatus.refusedForGood),
+        ('prompt', LocationStatus.askable),
+        (null, LocationStatus.askable),
+        ('something new', LocationStatus.askable),
+      ]) {
+    test('the permission state $permission is $status', () {
+      expect(statusForBrowserPermission(permission), status);
+    });
+  }
+
+  test('the age of a browser position counts from its timestamp', () {
+    final DateTime now = DateTime.fromMillisecondsSinceEpoch(10000);
+
+    expect(ageOfBrowserPosition(7500, now), const Duration(milliseconds: 2500));
+  });
+
+  test('a browser position stamped in the future is not negative', () {
+    final DateTime now = DateTime.fromMillisecondsSinceEpoch(10000);
+
+    expect(ageOfBrowserPosition(10500, now), Duration.zero);
+  });
 }

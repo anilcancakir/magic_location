@@ -1,4 +1,5 @@
 import '../location_reading.dart';
+import '../location_status.dart';
 import '../platform/device_location_source.dart';
 import '../platform/location_source.dart';
 import 'fake_whereabouts.dart';
@@ -50,6 +51,12 @@ abstract final class Whereabouts {
   ///   With the precise permission, Android goes on to GPS past an answer
   ///   coarser than 100 m, and answers the best position it has when GPS finds
   ///   none or [timeout] passes.
+  /// - [purposeKey] is for a precise read on iOS: the key under
+  ///   `NSLocationTemporaryUsageDescriptionDictionary` in `Info.plist` whose
+  ///   text the system shows when it asks a person who allowed only the
+  ///   approximate location for the precise one, for now. Null never asks. When
+  ///   the person declines, the read goes on with the approximate position.
+  ///   Other platforms and coarse reads ignore it.
   ///
   /// Calls that overlap share one reading, with the arguments of the first,
   /// except that a precise call never takes the position of a coarse one: it
@@ -61,15 +68,29 @@ abstract final class Whereabouts {
   ///
   /// Never throws for what a [LocationMissing] names. Throws a [StateError]
   /// for a setup mistake: an `Info.plist` without
-  /// `NSLocationWhenInUseUsageDescription`, an Android manifest without the
-  /// location permission, or a precise read without `ACCESS_FINE_LOCATION` in
-  /// it. A permission with a `maxSdkVersion` below the phone's Android version
-  /// counts as not declared.
+  /// `NSLocationWhenInUseUsageDescription`, a [purposeKey] that `Info.plist`
+  /// does not list under `NSLocationTemporaryUsageDescriptionDictionary`, an
+  /// Android manifest without the location permission, or a precise read
+  /// without `ACCESS_FINE_LOCATION` in it. A permission with a `maxSdkVersion`
+  /// below the phone's Android version counts as not declared.
   static Future<LocationReading> read({
     Duration timeout = const Duration(seconds: 15),
     Duration maxAge = const Duration(minutes: 2),
     bool precise = false,
-  }) => _source.read(timeout: timeout, maxAge: maxAge, precise: precise);
+    String? purposeKey,
+  }) => _source.read(
+    timeout: timeout,
+    maxAge: maxAge,
+    precise: precise,
+    purposeKey: purposeKey,
+  );
+
+  /// What a [read] would meet now, without a dialog and without reading a
+  /// position. Location services that are off answer before the permission, as
+  /// in [read]; a browser cannot say whether they are off.
+  ///
+  /// Never throws for a setup mistake: [read] does.
+  static Future<LocationStatus> status() => _source.status();
 
   /// Opens the app's page in the phone's settings, where a refused permission
   /// is turned back on, and answers whether it opened. False on the web and on

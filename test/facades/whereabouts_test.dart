@@ -35,6 +35,67 @@ void main() {
     expect(phone.arguments['fix'], <String, Object>{'precise': true});
   });
 
+  test('status goes to the phone and reads nothing', () async {
+    phone.status = 'precise';
+
+    expect(await Whereabouts.status(), LocationStatus.precise);
+    expect(phone.calls, <String>['isOn', 'status']);
+  });
+
+  test('a purpose key reaches the phone with a precise read', () async {
+    await Whereabouts.read(precise: true, purposeKey: 'near');
+
+    expect(phone.arguments['authorize'], <String, Object>{
+      'precise': true,
+      'purposeKey': 'near',
+    });
+  });
+
+  test('a position rounds its degrees and keeps the rest', () {
+    const LocationFound exact = LocationFound(
+      latitude: 41.0123456,
+      longitude: -29.9876543,
+      accuracyMeters: 12,
+      isMocked: false,
+      age: Duration(seconds: 3),
+    );
+
+    expect(
+      exact.rounded(3),
+      const LocationFound(
+        latitude: 41.012,
+        longitude: -29.988,
+        accuracyMeters: 12,
+        isMocked: false,
+        age: Duration(seconds: 3),
+      ),
+    );
+    expect(() => exact.rounded(21), throwsRangeError);
+    expect(() => exact.rounded(-1), throwsRangeError);
+  });
+
+  test('the mock flag and the age tell two positions apart', () {
+    const LocationFound mocked = LocationFound(
+      latitude: 41,
+      longitude: 29,
+      accuracyMeters: 100,
+      isMocked: true,
+    );
+    const LocationFound old = LocationFound(
+      latitude: 41,
+      longitude: 29,
+      accuracyMeters: 100,
+      age: Duration(seconds: 1),
+    );
+
+    expect(_here.isMocked, isNull);
+    expect(_here.age, Duration.zero);
+    expect(mocked, isNot(_here));
+    expect(mocked.hashCode, isNot(_here.hashCode));
+    expect(old, isNot(_here));
+    expect(old.hashCode, isNot(_here.hashCode));
+  });
+
   test('a fake stands in until unfake', () async {
     final FakeWhereabouts fake = Whereabouts.fake(LocationMissing.refused);
 

@@ -31,7 +31,13 @@ void main() {
     Duration timeout = const Duration(seconds: 15),
     Duration maxAge = const Duration(minutes: 2),
     bool precise = false,
-  }) => source.read(timeout: timeout, maxAge: maxAge, precise: precise);
+    String? purposeKey,
+  }) => source.read(
+    timeout: timeout,
+    maxAge: maxAge,
+    precise: precise,
+    purposeKey: purposeKey,
+  );
 
   group('each answer', () {
     test('a granted permission reads one position', () async {
@@ -99,6 +105,7 @@ void main() {
     for (final String code in <String>[
       'usage_missing',
       'permission_not_declared',
+      'purpose_missing',
     ]) {
       test('$code is a programmer mistake, not an answer', () async {
         phone
@@ -148,7 +155,12 @@ void main() {
     test('younger than maxAge answers at once', () async {
       expect(
         await read(),
-        const LocationFound(latitude: 1, longitude: 2, accuracyMeters: 100),
+        const LocationFound(
+          latitude: 1,
+          longitude: 2,
+          accuracyMeters: 100,
+          age: Duration(seconds: 1),
+        ),
       );
       expect(phone.count('fix'), 0);
     });
@@ -160,6 +172,172 @@ void main() {
 
       expect((reading as LocationFound).latitude, 41);
       expect(phone.count('fix'), 1);
+    });
+  });
+
+  group('what a position says about itself', () {
+    for (final (String said, bool? mocked) in <(String, bool?)>[
+      ('a mocked position', true),
+      ('a position of the device', false),
+      ('a platform that cannot say', null),
+    ]) {
+      test('$said is $mocked', () async {
+        phone.fix = FakeLocationPlatform.position(
+          latitude: 41,
+          longitude: 29,
+          mocked: mocked,
+        );
+
+        final LocationReading reading = await read();
+
+        expect((reading as LocationFound).isMocked, mocked);
+      });
+    }
+
+    test('a new position carries its age', () async {
+      phone.fix = FakeLocationPlatform.position(
+        latitude: 41,
+        longitude: 29,
+        age: 250,
+      );
+
+      final LocationReading reading = await read();
+
+      expect((reading as LocationFound).age, const Duration(milliseconds: 250));
+    });
+
+    test('a known position carries its age and mock flag', () async {
+      phone.lastFix = FakeLocationPlatform.position(
+        latitude: 1,
+        longitude: 2,
+        age: 1000,
+        mocked: true,
+      );
+
+      expect(
+        await read(),
+        const LocationFound(
+          latitude: 1,
+          longitude: 2,
+          accuracyMeters: 100,
+          isMocked: true,
+          age: Duration(seconds: 1),
+        ),
+      );
+    });
+  });
+
+  group('the status', () {
+    for (final (String answer, LocationStatus status)
+        in <(String, LocationStatus)>[
+          ('precise', LocationStatus.precise),
+          ('approximate', LocationStatus.approximate),
+          ('askable', LocationStatus.askable),
+          ('refusedForGood', LocationStatus.refusedForGood),
+          ('restricted', LocationStatus.unsupported),
+        ]) {
+      test('$answer is $status, without a dialog or a position', () async {
+        phone.status = answer;
+
+        expect(await source.status(), status);
+        expect(phone.calls, <String>['isOn', 'status']);
+        expect(phone.arguments['status'], isNull);
+      });
+    }
+
+    test('services that are off answer before the permission', () async {
+      phone.isOn = false;
+
+      expect(await source.status(), LocationStatus.switchedOff);
+      expect(phone.calls, <String>['isOn']);
+    });
+
+    test('a device without a location service is unsupported', () async {
+      phone.isOn = null;
+
+      expect(await source.status(), LocationStatus.unsupported);
+      expect(phone.calls, <String>['isOn']);
+    });
+
+    test('tvOS never opens the channel', () async {
+      MagicPlatform.debugTvOSOverride = true;
+      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+
+      expect(await source.status(), LocationStatus.unsupported);
+      expect(phone.calls, isEmpty);
+    });
+
+    test('a desktop never opens the channel', () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+
+      expect(await source.status(), LocationStatus.unsupported);
+      expect(phone.calls, isEmpty);
+    });
+
+    test('the web asks the browser, not the channel', () async {
+      source = DeviceLocationSource(
+        isWeb: true,
+        browserStatus: () async => LocationStatus.approximate,
+      );
+
+      expect(await source.status(), LocationStatus.approximate);
+      expect(phone.calls, isEmpty);
+    });
+  });
+
+  group('a purpose key', () {
+    const Map<String, Object> asked = <String, Object>{
+      'precise': true,
+      'purposeKey': 'near',
+    };
+
+    test('travels to authorize on a precise read, and no further', () async {
+      await read(precise: true, purposeKey: 'near');
+
+      expect(phone.arguments['authorize'], asked);
+      expect(phone.arguments['lastFix'], <String, Object>{'precise': true});
+      expect(phone.arguments['fix'], <String, Object>{'precise': true});
+    });
+
+    test('is not sent on a coarse read', () async {
+      await read(purposeKey: 'near');
+
+      expect(phone.arguments['authorize'], <String, Object>{'precise': false});
+    });
+
+    test('of the first precise read holds for one that joins it', () async {
+      phone.gates['authorize'] = Completer<void>();
+
+      final Future<LocationReading> first = read(
+        precise: true,
+        purposeKey: 'near',
+      );
+      final Future<LocationReading> second = read(
+        precise: true,
+        purposeKey: 'other',
+      );
+      await pumpEventQueue();
+      phone.gates['authorize']!.complete();
+
+      expect(await first, await second);
+      expect(phone.count('authorize'), 1);
+      expect(phone.arguments['authorize'], asked);
+    });
+
+    test('of a precise read waiting behind a coarse one is kept', () async {
+      phone.gates['authorize'] = Completer<void>();
+
+      final Future<LocationReading> coarse = read();
+      final Future<LocationReading> precise = read(
+        precise: true,
+        purposeKey: 'near',
+      );
+      await pumpEventQueue();
+      phone.gates['authorize']!.complete();
+      await Future.wait(<Future<LocationReading>>[coarse, precise]);
+
+      expect(phone.count('authorize'), 2);
+      expect(phone.arguments['authorize'], asked);
     });
   });
 

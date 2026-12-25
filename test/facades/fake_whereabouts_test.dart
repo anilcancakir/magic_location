@@ -29,6 +29,27 @@ void main() {
     expect(fake.assertPreciseRead, throwsAssertionError);
   });
 
+  test('answers the status it was given, without counting a read', () async {
+    final FakeWhereabouts fake = Whereabouts.fake(LocationMissing.refused);
+
+    expect(await Whereabouts.status(), LocationStatus.askable);
+    fake.currentStatus = LocationStatus.precise;
+    expect(await Whereabouts.status(), LocationStatus.precise);
+
+    expect(fake.readCount, 0);
+  });
+
+  test('records the purpose key of the last read', () async {
+    final FakeWhereabouts fake = Whereabouts.fake(LocationMissing.refused);
+    expect(fake.lastPurposeKey, isNull);
+
+    await Whereabouts.read(precise: true, purposeKey: 'near');
+    expect(fake.lastPurposeKey, 'near');
+
+    await Whereabouts.read();
+    expect(fake.lastPurposeKey, isNull);
+  });
+
   test('records the settings and answers whether they opened', () async {
     final FakeWhereabouts fake = Whereabouts.fake(LocationMissing.refused);
 

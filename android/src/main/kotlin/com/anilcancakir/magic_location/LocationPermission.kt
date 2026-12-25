@@ -15,7 +15,7 @@ import io.flutter.plugin.common.MethodChannel
 import io.flutter.plugin.common.PluginRegistry
 
 /**
- * The location permission: answers `authorize` and `openSettings`.
+ * The location permission: answers `authorize`, `status` and `openSettings`.
  *
  * It asks for `ACCESS_COARSE_LOCATION` alone, so the system offers no precise
  * location, unless the read is a precise one and the app declares
@@ -87,6 +87,26 @@ internal class LocationPermission(
         if (waiting.size > 1) return
 
         ActivityCompat.requestPermissions(activity, wanted.toTypedArray(), REQUEST_CODE)
+    }
+
+    /**
+     * Where the permission stands, without asking.
+     *
+     * It never stamps the rationale: a grant in the settings that the system
+     * resets later would then read as a last refusal. A grant it sees clears an
+     * old stamp for the same reason.
+     */
+    fun status(): String {
+        val fineGranted = isGranted(Manifest.permission.ACCESS_FINE_LOCATION)
+        val coarseGranted = isGranted(Manifest.permission.ACCESS_COARSE_LOCATION)
+        if (fineGranted || coarseGranted) forgetRationale()
+
+        return PermissionStatus.of(
+            fineGranted = fineGranted,
+            coarseGranted = coarseGranted,
+            rationale = binding?.activity?.let(::isRationaleDue),
+            rationaleSeen = isRationaleSeen(),
+        )
     }
 
     /** Opens the app's page in the settings, and answers whether it did. */
@@ -181,11 +201,7 @@ internal class LocationPermission(
 
     /** Whether the rationale is due now, remembered for later when it is. */
     private fun noteRationale(activity: Activity): Boolean {
-        val rationale =
-            ActivityCompat.shouldShowRequestPermissionRationale(
-                activity,
-                Manifest.permission.ACCESS_COARSE_LOCATION,
-            )
+        val rationale = isRationaleDue(activity)
         // Kept as the time of this installation: a backup restores the
         // preferences to a new device or a reinstalled app, where nobody was
         // asked.
@@ -193,6 +209,12 @@ internal class LocationPermission(
 
         return rationale
     }
+
+    private fun isRationaleDue(activity: Activity): Boolean =
+        ActivityCompat.shouldShowRequestPermissionRationale(
+            activity,
+            Manifest.permission.ACCESS_COARSE_LOCATION,
+        )
 
     private fun isRationaleSeen(): Boolean =
         preferences.getLong(RATIONALE_IN_INSTALLATION, 0) == installedAt()

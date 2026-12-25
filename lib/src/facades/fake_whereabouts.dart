@@ -1,4 +1,5 @@
 import '../location_reading.dart';
+import '../location_status.dart';
 import '../platform/location_source.dart';
 
 /// The device `Whereabouts.fake` installs: a test says what it answers and
@@ -9,12 +10,16 @@ final class FakeWhereabouts implements LocationSource {
   /// What `Whereabouts.read` answers from now on.
   LocationReading answer;
 
+  /// What `Whereabouts.status` answers from now on.
+  LocationStatus currentStatus = LocationStatus.askable;
+
   /// What `Whereabouts.openSettings` answers from now on.
   bool opensSettings = true;
 
   int _readCount = 0;
   int _openSettingsCount = 0;
   bool _lastReadWasPrecise = false;
+  String? _lastPurposeKey;
 
   /// How often the app called `Whereabouts.read`.
   int get readCount => _readCount;
@@ -22,6 +27,10 @@ final class FakeWhereabouts implements LocationSource {
   /// Whether the last `Whereabouts.read` asked for a precise position. False
   /// before the first one.
   bool get lastReadWasPrecise => _lastReadWasPrecise;
+
+  /// The `purposeKey` the last `Whereabouts.read` passed. Null before the first
+  /// one, and after a read without a key.
+  String? get lastPurposeKey => _lastPurposeKey;
 
   /// How often the app called `Whereabouts.openSettings`.
   int get openSettingsCount => _openSettingsCount;
@@ -31,12 +40,17 @@ final class FakeWhereabouts implements LocationSource {
     required Duration timeout,
     required Duration maxAge,
     required bool precise,
+    required String? purposeKey,
   }) async {
     _readCount++;
     _lastReadWasPrecise = precise;
+    _lastPurposeKey = purposeKey;
 
     return answer;
   }
+
+  @override
+  Future<LocationStatus> status() async => currentStatus;
 
   @override
   Future<bool> openSettings() async {

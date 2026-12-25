@@ -23,6 +23,9 @@ class FakeLocationPlatform {
   bool? isOn = true;
   String authorization = 'granted';
 
+  /// What `status` answers.
+  String status = 'askable';
+
   /// What `lastFix` answers, null for no known position.
   Map<String, Object>? lastFix;
 
@@ -60,11 +63,13 @@ class FakeLocationPlatform {
     required double longitude,
     double accuracy = 100,
     int age = 0,
+    bool? mocked,
   }) => <String, Object>{
     'latitude': latitude,
     'longitude': longitude,
     'accuracy': accuracy,
     'age': age,
+    'mocked': ?mocked,
   };
 
   /// Ends a slow `fix` with [answer].
@@ -88,6 +93,8 @@ class FakeLocationPlatform {
         return isOn;
       case 'authorize':
         return authorization;
+      case 'status':
+        return status;
       case 'lastFix':
         return lastFix;
       case 'fix':
