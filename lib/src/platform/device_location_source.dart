@@ -81,8 +81,18 @@ class DeviceLocationSource implements LocationSource {
     _isPrecise = precise;
 
     late final Future<LocationReading> reading;
-    reading = next.whenComplete(() {
+    void leave() {
       if (identical(_reading, reading)) _reading = null;
+    }
+
+    // 3. A browser may hide its prompt and never call back, and its own timeout
+    //    only runs after the prompt. So that later calls do not wait for ever
+    //    too, they stop joining after the timeout. While the prompt is still up
+    //    that is harmless: the one answer ends both reads.
+    final Timer? stale = _isWeb ? Timer(timeout, leave) : null;
+    reading = next.whenComplete(() {
+      stale?.cancel();
+      leave();
     });
 
     return _reading = reading;

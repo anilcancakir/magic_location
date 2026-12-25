@@ -524,6 +524,46 @@ void main() {
       expect(phone.calls, isEmpty);
     });
 
+    testWidgets('leaves a read its prompt never answers behind', (
+      tester,
+    ) async {
+      // A browser can hide its prompt without calling back.
+      final List<Completer<LocationReading>> asked =
+          <Completer<LocationReading>>[];
+      source = DeviceLocationSource(
+        isWeb: true,
+        browser: ({required timeout, required maxAge, required precise}) {
+          asked.add(Completer<LocationReading>());
+          return asked.last.future;
+        },
+      );
+      LocationReading? first;
+      LocationReading? second;
+      LocationReading? third;
+
+      unawaited(read().then((r) => first = r));
+      await tester.pump(const Duration(seconds: 14));
+      unawaited(read().then((r) => second = r));
+      expect(asked, hasLength(1));
+
+      await tester.pump(const Duration(seconds: 2));
+      unawaited(read().then((r) => third = r));
+      expect(asked, hasLength(2));
+
+      // The late answer ends its own calls and leaves the new read shared.
+      asked.first.complete(LocationMissing.refused);
+      await tester.pump();
+      expect(first, LocationMissing.refused);
+      expect(second, LocationMissing.refused);
+      expect(third, isNull);
+      unawaited(read());
+      expect(asked, hasLength(2));
+
+      asked.last.complete(LocationMissing.switchedOff);
+      await tester.pump();
+      expect(third, LocationMissing.switchedOff);
+    });
+
     test('takes no cached position for a precise read', () async {
       // The browser cannot say how accurate its cache is before it answers.
       final List<(Duration, bool)> asked = <(Duration, bool)>[];

@@ -117,6 +117,8 @@ Future<LocationReading> newReading() => Whereabouts.read(
 
 Calls that overlap share one reading, with the arguments of the first, except that a precise call never takes the position of a coarse one: it reads after it, unless the coarse one ended refused or with location services off. A call while the permission dialog is open waits for it. A search ends as `unavailable` when the app leaves the screen, whatever it has found by then.
 
+On the web, a browser may hide its prompt without an answer, and that `read` then stays open. A call made later than `timeout` does not join it and starts a read of its own, so let the person tap again instead of blocking the button until the first read answers.
+
 <a name="settings"></a>
 ## Settings
 

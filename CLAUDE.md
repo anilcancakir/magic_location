@@ -81,6 +81,7 @@ Red, green, refactor: write a failing test, the minimum code to pass it, then cl
 | Asking for the upgrade on every precise read | Once per installation: `PermissionRequest` and the stamp in the preferences |
 | Waiting for a delegate callback after the iOS dialog | iOS may drop it; check the status a delay after `didBecomeActive`, while still `active` |
 | Letting a precise read join a coarse one | It waits and reads after it |
+| Letting every call join an open web read | A browser may hide its prompt and never call back: calls stop joining after `timeout` |
 | Taking a false `shouldShowRequestPermissionRationale` for "refused for good" | It is false when never asked and after a dialog closed without an answer too; `PermissionAnswer` needs the rationale to have been due once, stamped with the installation's time |
 | Cancelling a `CancellationSignal` and waiting for the callback | None comes: `CurrentLocation.cancel` answers the search itself |
 | Answering a `fix` outside `PositionSearch` | A second answer on a channel crashes the app, also after a platform call that threw; `PositionSearch` answers exactly once |

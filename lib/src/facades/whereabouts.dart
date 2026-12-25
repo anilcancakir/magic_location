@@ -55,7 +55,9 @@ abstract final class Whereabouts {
   /// except that a precise call never takes the position of a coarse one: it
   /// reads after it, unless the coarse one ended refused or with location
   /// services off. A read ends as [LocationMissing.unavailable] when the app
-  /// leaves the screen while the position is searched.
+  /// leaves the screen while the position is searched. On the web a read stays
+  /// open for as long as the browser leaves its prompt unanswered; a call later
+  /// than [timeout] starts one of its own.
   ///
   /// Never throws for what a [LocationMissing] names. Throws a [StateError]
   /// for a setup mistake: an `Info.plist` without
