@@ -225,6 +225,7 @@ void main() {
       await read(precise: true);
 
       expect(phone.arguments['authorize'], precisely);
+      expect(phone.arguments['lastFix'], precisely);
       expect(phone.arguments['fix'], precisely);
     });
 
@@ -232,6 +233,7 @@ void main() {
       await read();
 
       expect(phone.arguments['authorize'], coarsely);
+      expect(phone.arguments['lastFix'], coarsely);
       expect(phone.arguments['fix'], coarsely);
     });
 
@@ -363,6 +365,33 @@ void main() {
       expect(phone.isFixing, isFalse);
     });
 
+    testWidgets('answers the coarser position a precise search held back', (
+      tester,
+    ) async {
+      phone
+        ..slow = true
+        ..held = FakeLocationPlatform.position(
+          latitude: 41,
+          longitude: 29,
+          accuracy: 900,
+        );
+      LocationReading? reading;
+
+      unawaited(
+        read(
+          timeout: const Duration(seconds: 5),
+          precise: true,
+        ).then((r) => reading = r),
+      );
+      await tester.pump(const Duration(seconds: 6));
+
+      expect(
+        reading,
+        const LocationFound(latitude: 41, longitude: 29, accuracyMeters: 900),
+      );
+      expect(phone.isFixing, isFalse);
+    });
+
     testWidgets('does not run while the permission is asked', (tester) async {
       phone.gates['authorize'] = Completer<void>();
       LocationReading? reading;
@@ -401,6 +430,28 @@ void main() {
       await tester.pump();
       await move(tester, AppLifecycleState.inactive);
       expect(reading, isNull);
+      await move(tester, AppLifecycleState.hidden);
+
+      expect(reading, LocationMissing.unavailable);
+      expect(phone.isFixing, isFalse);
+      await move(tester, AppLifecycleState.inactive);
+      await move(tester, AppLifecycleState.resumed);
+    });
+
+    testWidgets('gives up a coarser position held back', (tester) async {
+      await move(tester, AppLifecycleState.resumed);
+      phone
+        ..slow = true
+        ..held = FakeLocationPlatform.position(
+          latitude: 41,
+          longitude: 29,
+          accuracy: 900,
+        );
+      LocationReading? reading;
+
+      unawaited(read(precise: true).then((r) => reading = r));
+      await tester.pump();
+      await move(tester, AppLifecycleState.inactive);
       await move(tester, AppLifecycleState.hidden);
 
       expect(reading, LocationMissing.unavailable);

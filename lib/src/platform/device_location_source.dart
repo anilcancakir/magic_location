@@ -22,7 +22,8 @@ class DeviceLocationSource implements LocationSource {
 
   static const MethodChannel _channel = MethodChannel('magic_location');
 
-  /// The widest radius a known position may have to answer a precise read.
+  /// The widest radius a known position may have to answer a precise read. The
+  /// Android half searches on past the same radius.
   static const double _preciseMeters = 100;
 
   final bool _isWeb;
@@ -166,34 +167,35 @@ class DeviceLocationSource implements LocationSource {
     );
 
     try {
-      final Map<String, Object?>? known = await _position('lastFix');
+      final Map<String, Object?>? known = await _position('lastFix', precise);
       if (known != null &&
           Duration(milliseconds: known['age']! as int) < maxAge &&
           (!precise || (known['accuracy']! as double) <= _preciseMeters)) {
         return _found(known);
       }
 
+      final Future<Map<String, Object?>?> fix = _position('fix', precise);
       final Map<String, Object?>? position = await Future.any(
-        <Future<Map<String, Object?>?>>[
-          _position('fix', <String, Object>{'precise': precise}),
-          left.future,
-        ],
+        <Future<Map<String, Object?>?>>[fix, left.future],
       ).timeout(timeout, onTimeout: () => null);
       if (position != null) return _found(position);
 
-      // The phone may still be searching.
+      // The phone may still be searching. Out of time, it answers `fix` with
+      // the position it held back as too coarse, if any; an app that left the
+      // screen gets none.
       await _channel.invokeMethod<void>('cancel');
+      final Map<String, Object?>? held = left.isCompleted ? null : await fix;
 
-      return LocationMissing.unavailable;
+      return held == null ? LocationMissing.unavailable : _found(held);
     } finally {
       lifecycle.dispose();
     }
   }
 
-  Future<Map<String, Object?>?> _position(
-    String method, [
-    Map<String, Object>? arguments,
-  ]) => _channel.invokeMapMethod<String, Object?>(method, arguments);
+  Future<Map<String, Object?>?> _position(String method, bool precise) =>
+      _channel.invokeMapMethod<String, Object?>(method, <String, Object>{
+        'precise': precise,
+      });
 
   LocationFound _found(Map<String, Object?> position) => LocationFound(
     latitude: position['latitude']! as double,

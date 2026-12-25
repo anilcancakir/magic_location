@@ -72,7 +72,7 @@ On Android the app declares the permission in its own `android/app/src/main/Andr
 
 | Platform | What a precise read does |
 |:---------|:-------------------------|
-| Android | Asks for the precise and the approximate permission together. A person who granted the approximate one earlier is offered the upgrade at most once per installation; after that, and after turning it down, the read answers the approximate position. Below Android 12 there is no fused provider, so the position can be coarser than 100 m |
+| Android | Asks for the precise and the approximate permission together. A person who granted the approximate one earlier is offered the upgrade at most once per installation; after that, and after turning it down, the read answers the approximate position. With the precise permission, an answer coarser than 100 m is held back while GPS is asked; the read answers it when GPS finds nothing better or `timeout` passes, so indoors a precise read can take the whole `timeout` |
 | iOS | Searches to about 100 m. A person who turned precise location off gets the reduced position; the package never asks for temporary full accuracy |
 | Web | Reads with `enableHighAccuracy` and takes no cached position |
 
@@ -102,20 +102,20 @@ How a refusal reads on each platform:
 <a name="timeout-and-recent-positions"></a>
 ## Timeout and Recent Positions
 
-A position the device already knows and that is younger than `maxAge` answers at once, without a new search. Pass `Duration.zero` to always search:
+A position the device already knows and that is younger than `maxAge` answers at once, without a new search. Pass `Duration.zero` to always start a search. Android itself may still answer that search with a position it took a moment before, up to 30 seconds old (10 seconds below Android 12), and the package cannot turn that off:
 
 ```dart
 import 'package:magic_location/magic_location.dart';
 
-Future<LocationReading> freshReading() => Whereabouts.read(
+Future<LocationReading> newReading() => Whereabouts.read(
   timeout: const Duration(seconds: 8),
   maxAge: Duration.zero,
 );
 ```
 
-`timeout` is how long the search may take, in `unavailable` when it passes. The time the person takes over the permission dialog does not count.
+`timeout` is how long the search may take. When it passes, the read answers `unavailable`, or on Android the coarser position that a precise search held back. The time the person takes over the permission dialog does not count.
 
-Calls that overlap share one reading, with the arguments of the first, except that a precise call never takes the position of a coarse one: it reads after it, unless the coarse one ended refused or with location services off. A call while the permission dialog is open waits for it. A search ends as `unavailable` when the app leaves the screen.
+Calls that overlap share one reading, with the arguments of the first, except that a precise call never takes the position of a coarse one: it reads after it, unless the coarse one ended refused or with location services off. A call while the permission dialog is open waits for it. A search ends as `unavailable` when the app leaves the screen, whatever it has found by then.
 
 <a name="settings"></a>
 ## Settings

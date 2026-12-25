@@ -39,13 +39,17 @@ abstract final class Whereabouts {
   /// - [timeout] is how long reading the position may take. The time the
   ///   person takes over the permission dialogue does not count.
   /// - [maxAge] is how old a position the device already knows may be to
-  ///   answer at once. [Duration.zero] always reads anew.
+  ///   answer at once. [Duration.zero] always starts a search, which Android
+  ///   itself may still answer with a position up to 30 seconds old.
   /// - [precise] asks for a position within about 100 m instead of an
   ///   approximate one. A person may still grant only the approximate location,
   ///   so read [LocationFound.accuracyMeters]. A known position answers at once
   ///   only when it is within 100 m. On Android the app declares
   ///   `ACCESS_FINE_LOCATION` itself; a person who granted the approximate
   ///   permission earlier is offered the upgrade at most once per installation.
+  ///   With the precise permission, Android goes on to GPS past an answer
+  ///   coarser than 100 m, and answers the best position it has when GPS finds
+  ///   none or [timeout] passes.
   ///
   /// Calls that overlap share one reading, with the arguments of the first,
   /// except that a precise call never takes the position of a coarse one: it

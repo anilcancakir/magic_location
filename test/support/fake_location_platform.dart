@@ -29,6 +29,10 @@ class FakeLocationPlatform {
   /// What `fix` answers, null for no position.
   Map<String, Object>? fix = position(latitude: 41, longitude: 29);
 
+  /// The position too coarse for a precise read that a slow `fix` holds back,
+  /// which `cancel` then answers it with.
+  Map<String, Object>? held;
+
   bool settingsOpen = true;
 
   /// The method that fails with a platform error, null for none.
@@ -90,7 +94,7 @@ class FakeLocationPlatform {
         if (!slow) return fix;
         return (_pending = Completer<Map<String, Object>?>()).future;
       case 'cancel':
-        answerFix(null);
+        answerFix(held);
         return null;
       case 'openSettings':
         return settingsOpen;

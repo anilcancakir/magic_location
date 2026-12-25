@@ -26,7 +26,7 @@ lib/
     ├── platform/                    # location_source.dart (interface), device_location_source.dart (rules, channel),
     │                                # browser_reading*.dart (conditional export), browser_answer.dart (web errors)
     └── cli/                         # MagicLocationDowelProvider; imports `dart:` and the dowel barrel only
-android/                             # Kotlin: MagicLocationPlugin, LocationPermission, CurrentLocation, PermissionRequest, PermissionAnswer; JVM tests in src/test/
+android/                             # Kotlin: MagicLocationPlugin, LocationPermission, CurrentLocation; the rules with JVM tests in src/test/: PermissionRequest, PermissionAnswer, PositionSearch, KnownPosition (over Position)
 ios/                                 # Swift: MagicLocationPlugin (podspec and Package.swift)
 install.yaml                         # Post-install message only
 example/                             # One button; `flutter create` adds the platform folders
@@ -42,9 +42,9 @@ One `MethodChannel`, `magic_location`. The native halves answer single questions
 |--------|--------|
 | `isOn` | `bool`, or null on a device without a location service |
 | `authorize` `{precise}` | `granted` (approximate at least), `refused`, `refusedForGood` or `restricted`. Shows the dialog when the system still asks and answers after it; on Android a precise one asks fine and coarse together and offers an approximate grant the upgrade once per installation, on iOS `precise` changes nothing. Errors: `usage_missing`, `permission_not_declared` (a `StateError` in Dart), `no_activity`, `interrupted` (`unavailable`; on iOS also a dialog dropped without a callback) |
-| `lastFix` | `{latitude, longitude, accuracy, age}` (degrees, meters, milliseconds) of a position the device already knows, or null |
-| `fix` `{precise}` | the same map for a new position, or null when none is found; iOS searches to 100 m either way |
-| `cancel` | null; the waiting `fix` answers null |
+| `lastFix` `{precise}` | `{latitude, longitude, accuracy, age}` (degrees, meters, milliseconds) of a position the device already knows, or null. Android takes the youngest, for a precise read the youngest within 100 m; iOS knows only one and ignores `precise`, so Dart checks the radius too |
+| `fix` `{precise}` | the same map for a new position, or null when none is found; iOS searches to 100 m either way. Android with `precise` and the fine permission holds an answer past 100 m back, asks GPS and answers the more accurate one |
+| `cancel` | null; the waiting `fix` answers the position it held back, or null. Dart uses it after a timeout, not when the app left the screen |
 | `openSettings` | `bool` |
 
 A native half never logs, never searches without a `fix` and leaves no search running after `cancel` or a detach.
@@ -83,6 +83,7 @@ Red, green, refactor: write a failing test, the minimum code to pass it, then cl
 | Letting a precise read join a coarse one | It waits and reads after it |
 | Taking a false `shouldShowRequestPermissionRationale` for "refused for good" | It is false when never asked and after a dialog closed without an answer too; `PermissionAnswer` needs the rationale to have been due once, stamped with the installation's time |
 | Cancelling a `CancellationSignal` and waiting for the callback | None comes: `CurrentLocation.cancel` answers the search itself |
+| Answering a `fix` outside `PositionSearch` | A second answer on a channel crashes the app, also after a platform call that threw; `PositionSearch` answers exactly once |
 | Asking `GPS_PROVIDER` with a coarse permission below Android 12 | A `SecurityException`; add it only on 31 and later, or with fine |
 | Asking iOS without `NSLocationWhenInUseUsageDescription` | No dialog and no answer ever; the plugin fails with `usage_missing` first |
 | Relative paths in `pubspec_overrides.yaml` | Use absolute ones; the file is never committed |
