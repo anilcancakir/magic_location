@@ -1,0 +1,67 @@
+import '../location_reading.dart';
+import '../platform/location_source.dart';
+
+/// The device `Whereabouts.fake` installs: a test says what it answers and
+/// asserts on what the app asked for.
+class FakeWhereabouts implements LocationSource {
+  FakeWhereabouts(this.answer);
+
+  /// What `Whereabouts.read` answers from now on.
+  LocationReading answer;
+
+  /// What `Whereabouts.openSettings` answers from now on.
+  bool opensSettings = true;
+
+  int _readCount = 0;
+  int _openSettingsCount = 0;
+
+  /// How often the app called `Whereabouts.read`.
+  int get readCount => _readCount;
+
+  /// How often the app called `Whereabouts.openSettings`.
+  int get openSettingsCount => _openSettingsCount;
+
+  @override
+  Future<LocationReading> read({
+    required Duration timeout,
+    required Duration maxAge,
+  }) async {
+    _readCount++;
+
+    return answer;
+  }
+
+  @override
+  Future<bool> openSettings() async {
+    _openSettingsCount++;
+
+    return opensSettings;
+  }
+
+  /// Assert that the app called `Whereabouts.read`.
+  void assertRead() {
+    if (_readCount > 0) return;
+
+    throw AssertionError(
+      'Expected Whereabouts.read to have been called, but it was not.',
+    );
+  }
+
+  /// Assert that the app never called `Whereabouts.read`.
+  void assertNothingRead() {
+    if (_readCount == 0) return;
+
+    throw AssertionError(
+      'Expected no Whereabouts.read, but it was called $_readCount time(s).',
+    );
+  }
+
+  /// Assert that the app called `Whereabouts.openSettings`.
+  void assertSettingsOpened() {
+    if (_openSettingsCount > 0) return;
+
+    throw AssertionError(
+      'Expected Whereabouts.openSettings to have been called, but it was not.',
+    );
+  }
+}

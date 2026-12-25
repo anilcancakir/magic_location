@@ -1,0 +1,70 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:magic_location/magic_location.dart';
+
+import '../support/fake_location_platform.dart';
+
+const LocationFound _here = LocationFound(
+  latitude: 41,
+  longitude: 29,
+  accuracyMeters: 100,
+);
+
+void main() {
+  late FakeLocationPlatform phone;
+
+  setUp(() {
+    phone = FakeLocationPlatform(
+      TestWidgetsFlutterBinding.ensureInitialized().defaultBinaryMessenger,
+    );
+  });
+
+  tearDown(() {
+    Whereabouts.unfake();
+    phone.dispose();
+  });
+
+  test('read and openSettings go to the phone', () async {
+    expect(await Whereabouts.read(), _here);
+    expect(await Whereabouts.openSettings(), isTrue);
+    expect(phone.calls, contains('openSettings'));
+  });
+
+  test('a fake stands in until unfake', () async {
+    final FakeWhereabouts fake = Whereabouts.fake(LocationMissing.refused);
+
+    expect(await Whereabouts.read(), LocationMissing.refused);
+    expect(phone.calls, isEmpty);
+    fake.assertRead();
+
+    Whereabouts.unfake();
+    expect(await Whereabouts.read(), _here);
+  });
+
+  test('a switch over the reading is exhaustive', () {
+    String say(LocationReading reading) => switch (reading) {
+      LocationFound(:final latitude, :final longitude, :final accuracyMeters) =>
+        '$latitude,$longitude,$accuracyMeters',
+      LocationMissing.refused => 'refused',
+      LocationMissing.refusedForGood => 'for good',
+      LocationMissing.switchedOff => 'off',
+      LocationMissing.unavailable => 'unavailable',
+    };
+
+    expect(say(_here), '41.0,29.0,100.0');
+    expect(say(LocationMissing.switchedOff), 'off');
+  });
+
+  test('two equal positions are the same reading, and print none of it', () {
+    // Not const: equal by value, not by being one canonical object.
+    final LocationFound again = LocationFound(
+      latitude: _here.latitude,
+      longitude: _here.longitude,
+      accuracyMeters: _here.accuracyMeters,
+    );
+
+    expect(again, _here);
+    expect(again.hashCode, _here.hashCode);
+    expect(_here, isNot(LocationMissing.unavailable));
+    expect('$_here', isNot(contains('41')));
+  });
+}

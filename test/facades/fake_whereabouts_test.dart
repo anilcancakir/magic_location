@@ -1,0 +1,40 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:magic_location/magic_location.dart';
+
+void main() {
+  tearDown(Whereabouts.unfake);
+
+  test('answers what it was given, and what it is given later', () async {
+    final FakeWhereabouts fake = Whereabouts.fake(LocationMissing.switchedOff);
+
+    expect(await Whereabouts.read(), LocationMissing.switchedOff);
+
+    fake.answer = LocationMissing.refused;
+    expect(await Whereabouts.read(), LocationMissing.refused);
+    expect(fake.readCount, 2);
+  });
+
+  test('records the settings and answers whether they opened', () async {
+    final FakeWhereabouts fake = Whereabouts.fake(LocationMissing.refused);
+
+    expect(await Whereabouts.openSettings(), isTrue);
+    fake.opensSettings = false;
+    expect(await Whereabouts.openSettings(), isFalse);
+
+    expect(fake.openSettingsCount, 2);
+    fake.assertSettingsOpened();
+  });
+
+  test('the assertions say what did not happen', () async {
+    final FakeWhereabouts fake = Whereabouts.fake(LocationMissing.refused);
+
+    fake.assertNothingRead();
+    expect(fake.assertRead, throwsAssertionError);
+    expect(fake.assertSettingsOpened, throwsAssertionError);
+
+    await Whereabouts.read();
+
+    fake.assertRead();
+    expect(fake.assertNothingRead, throwsAssertionError);
+  });
+}
