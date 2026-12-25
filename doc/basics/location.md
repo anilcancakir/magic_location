@@ -1,9 +1,10 @@
 # Location
 
-Read where the person stands once, after they asked for it: `Whereabouts.read` asks for the permission, reads one approximate position and stops.
+Read where the person stands once, after they asked for it: `Whereabouts.read` asks for the permission, reads one position, approximate unless you ask for a precise one, and stops.
 
 - [Quick Reference](#quick-reference)
 - [Reading](#reading)
+- [Precise Readings](#precise-readings)
 - [Answers](#answers)
 - [Timeout and Recent Positions](#timeout-and-recent-positions)
 - [Settings](#settings)
@@ -16,7 +17,7 @@ Read where the person stands once, after they asked for it: `Whereabouts.read` a
 
 | Member | Returns | Meaning |
 |:-------|:--------|:--------|
-| `Whereabouts.read({timeout, maxAge})` | `Future<LocationReading>` | One position, or why there is none. Asks for the permission when it was never answered. `timeout` defaults to 15 seconds, `maxAge` to 2 minutes. |
+| `Whereabouts.read({timeout, maxAge, precise})` | `Future<LocationReading>` | One position, or why there is none. Asks for the permission when it was never answered. `timeout` defaults to 15 seconds, `maxAge` to 2 minutes, `precise` to `false`. |
 | `Whereabouts.openSettings()` | `Future<bool>` | Opens the app's page in the phone's settings; whether it opened. |
 | `Whereabouts.fake(answer)` | `FakeWhereabouts` | Replaces the device in a test until `Whereabouts.unfake()`. |
 
@@ -45,6 +46,38 @@ Call it from something the person did, such as a "near me" button. The package a
 
 `LocationFound` has `latitude` and `longitude` in WGS 84 degrees and `accuracyMeters`, the radius the device says the position is within.
 
+<a name="precise-readings"></a>
+## Precise Readings
+
+Pass `precise: true` when the meters matter, for example to put a new place on a map. It asks for a position within about 100 m:
+
+```dart
+import 'package:magic_location/magic_location.dart';
+
+Future<void> placeHere(
+  void Function(double latitude, double longitude) place,
+) async {
+  final LocationReading reading = await Whereabouts.read(precise: true);
+  if (reading is LocationFound && reading.accuracyMeters <= 100) {
+    place(reading.latitude, reading.longitude);
+  }
+}
+```
+
+On Android the app declares the permission in its own `android/app/src/main/AndroidManifest.xml`; the package declares the approximate one only, and a precise read without this line throws a `StateError`:
+
+```xml
+<uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
+```
+
+| Platform | What a precise read does |
+|:---------|:-------------------------|
+| Android | Asks for the precise and the approximate permission together. A person who granted the approximate one earlier is offered the upgrade at most once per installation; after that, and after turning it down, the read answers the approximate position. Below Android 12 there is no fused provider, so the position can be coarser than 100 m |
+| iOS | Searches to about 100 m. A person who turned precise location off gets the reduced position; the package never asks for temporary full accuracy |
+| Web | Reads with `enableHighAccuracy` and takes no cached position |
+
+A known position answers a precise read only when it is within 100 m. A person can always give less than you ask, so check `accuracyMeters`.
+
 <a name="answers"></a>
 ## Answers
 
@@ -54,7 +87,7 @@ Call it from something the person did, such as a "near me" button. The package a
 | `LocationMissing.refused` | The person said no and the system asks again | Say why you want it; the next `read` asks again |
 | `LocationMissing.refusedForGood` | The person said no and the system will not ask again | Offer `Whereabouts.openSettings()` |
 | `LocationMissing.switchedOff` | Location services are off for the whole device | Say so. The person turns them on in the phone's settings |
-| `LocationMissing.unavailable` | No signal, no answer within `timeout`, no location hardware, a restriction (Screen Time, a managed device), the app not on screen, or an unsupported platform | Offer another way, such as choosing a city |
+| `LocationMissing.unavailable` | No signal, no answer within `timeout`, no location hardware, a restriction (Screen Time, a managed device), the app not on screen, a permission dialog the system dropped (the next `read` asks again), or an unsupported platform | Offer another way, such as choosing a city |
 
 How a refusal reads on each platform:
 
@@ -64,7 +97,7 @@ How a refusal reads on each platform:
 | Android | A first refusal, or a dialog closed without an answer | A second refusal |
 | Web | A prompt closed without an answer | The site is blocked |
 
-`read` never throws for these. It throws a `StateError` for a setup mistake: an `Info.plist` without `NSLocationWhenInUseUsageDescription`, or an Android manifest that removed the location permission.
+`read` never throws for these. It throws a `StateError` for a setup mistake: an `Info.plist` without `NSLocationWhenInUseUsageDescription`, an Android manifest that removed the location permission, or a precise read without `ACCESS_FINE_LOCATION` in it.
 
 <a name="timeout-and-recent-positions"></a>
 ## Timeout and Recent Positions
@@ -82,7 +115,7 @@ Future<LocationReading> freshReading() => Whereabouts.read(
 
 `timeout` is how long the search may take, in `unavailable` when it passes. The time the person takes over the permission dialog does not count.
 
-Calls that overlap share one reading, with the `timeout` and `maxAge` of the first. A call while the permission dialog is open waits for it. A search ends as `unavailable` when the app leaves the screen.
+Calls that overlap share one reading, with the arguments of the first, except that a precise call never takes the position of a coarse one: it reads after it, unless the coarse one ended refused or with location services off. A call while the permission dialog is open waits for it. A search ends as `unavailable` when the app leaves the screen.
 
 <a name="settings"></a>
 ## Settings
@@ -103,6 +136,8 @@ The package logs nothing, not even in debug builds, keeps no position and tracks
 |:--------|:----|
 | Calling `read` when the app starts | Call it from a tap: the permission prompt needs a reason the person can see |
 | Treating `accuracyMeters` as fine | Approximate permissions give kilometers on Android; search around the position, do not pin it |
+| Reading `precise: true` without the Android manifest line | Add `ACCESS_FINE_LOCATION` to the app's manifest |
+| Expecting `precise: true` to guarantee meters | The person may grant the approximate location only; check `accuracyMeters` |
 | Sending the person to the settings for `refused` | The system still asks: call `read` again when they tap |
 | Expecting `timeout` to limit the dialog | It limits the search only |
 

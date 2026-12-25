@@ -30,7 +30,8 @@ void main() {
   Future<LocationReading> read({
     Duration timeout = const Duration(seconds: 15),
     Duration maxAge = const Duration(minutes: 2),
-  }) => source.read(timeout: timeout, maxAge: maxAge);
+    bool precise = false,
+  }) => source.read(timeout: timeout, maxAge: maxAge, precise: precise);
 
   group('each answer', () {
     test('a granted permission reads one position', () async {
@@ -176,6 +177,22 @@ void main() {
       expect(phone.count('fix'), 1);
     });
 
+    test('an interrupted dialogue leaves the next read to ask again', () async {
+      phone
+        ..broken = 'authorize'
+        ..errorCode = 'interrupted';
+
+      final Future<LocationReading> first = read();
+      final Future<LocationReading> second = read();
+      expect(await first, LocationMissing.unavailable);
+      expect(await second, LocationMissing.unavailable);
+      expect(phone.count('fix'), 0);
+
+      phone.broken = null;
+      expect(await read(), isA<LocationFound>());
+      expect(phone.count('authorize'), 2);
+    });
+
     test('a call after the answer reads again', () async {
       await read();
       await read();
@@ -198,6 +215,133 @@ void main() {
       phone.broken = null;
       expect(await read(), isA<LocationFound>());
     });
+  });
+
+  group('a precise read', () {
+    const Map<String, Object> precisely = <String, Object>{'precise': true};
+    const Map<String, Object> coarsely = <String, Object>{'precise': false};
+
+    test('asks the platform for the precise permission and search', () async {
+      await read(precise: true);
+
+      expect(phone.arguments['authorize'], precisely);
+      expect(phone.arguments['fix'], precisely);
+    });
+
+    test('is not what a read asks for by itself', () async {
+      await read();
+
+      expect(phone.arguments['authorize'], coarsely);
+      expect(phone.arguments['fix'], coarsely);
+    });
+
+    test('takes a known position that is within 100 m', () async {
+      phone.lastFix = FakeLocationPlatform.position(latitude: 1, longitude: 2);
+
+      final LocationReading reading = await read(precise: true);
+
+      expect((reading as LocationFound).latitude, 1);
+      expect(phone.count('fix'), 0);
+    });
+
+    test('reads anew past a known position coarser than 100 m', () async {
+      phone.lastFix = FakeLocationPlatform.position(
+        latitude: 1,
+        longitude: 2,
+        accuracy: 101,
+      );
+
+      final LocationReading reading = await read(precise: true);
+
+      expect((reading as LocationFound).latitude, 41);
+      expect(phone.count('fix'), 1);
+    });
+
+    test('leaves a coarse read any known position', () async {
+      phone.lastFix = FakeLocationPlatform.position(
+        latitude: 1,
+        longitude: 2,
+        accuracy: 2000,
+      );
+
+      final LocationReading reading = await read();
+
+      expect((reading as LocationFound).latitude, 1);
+    });
+
+    test('answers what an approximate grant gives', () async {
+      phone.fix = FakeLocationPlatform.position(
+        latitude: 41,
+        longitude: 29,
+        accuracy: 2000,
+      );
+
+      final LocationReading reading = await read(precise: true);
+
+      expect((reading as LocationFound).accuracyMeters, 2000);
+    });
+
+    test('is what a coarse call that overlaps it joins', () async {
+      phone.gates['authorize'] = Completer<void>();
+
+      final Future<LocationReading> first = read(precise: true);
+      final Future<LocationReading> second = read();
+      await pumpEventQueue();
+      phone.gates['authorize']!.complete();
+
+      expect(await first, await second);
+      expect(phone.count('authorize'), 1);
+      expect(phone.arguments['authorize'], precisely);
+    });
+
+    test('never takes the answer of a coarse read under way', () async {
+      phone.gates['authorize'] = Completer<void>();
+
+      final Future<LocationReading> coarse = read();
+      final Future<LocationReading> precise = read(precise: true);
+      final Future<LocationReading> joined = read(precise: true);
+      final Future<LocationReading> late = read();
+      await pumpEventQueue();
+      expect(phone.count('authorize'), 1);
+
+      phone.gates['authorize']!.complete();
+      await Future.wait(<Future<LocationReading>>[
+        coarse,
+        precise,
+        joined,
+        late,
+      ]);
+
+      expect(phone.count('authorize'), 2);
+      expect(phone.count('fix'), 2);
+      expect(phone.arguments['authorize'], precisely);
+
+      await read();
+      expect(phone.count('authorize'), 3);
+    });
+
+    for (final LocationMissing no in <LocationMissing>[
+      LocationMissing.refused,
+      LocationMissing.refusedForGood,
+      LocationMissing.switchedOff,
+    ]) {
+      test('does not ask again right after a coarse read got $no', () async {
+        phone
+          ..isOn = no != LocationMissing.switchedOff
+          ..authorization = no == LocationMissing.switchedOff
+              ? 'granted'
+              : no.name
+          ..gates['isOn'] = Completer<void>();
+
+        final Future<LocationReading> coarse = read();
+        final Future<LocationReading> precise = read(precise: true);
+        phone.gates['isOn']!.complete();
+
+        expect(await coarse, no);
+        expect(await precise, no);
+        expect(phone.count('isOn'), 1);
+      });
+    }
   });
 
   group('the timeout', () {
@@ -305,12 +449,13 @@ void main() {
 
   group('the browser', () {
     test('reads through the browser, shared and without the channel', () async {
-      final List<(Duration, Duration)> asked = <(Duration, Duration)>[];
+      final List<(Duration, Duration, bool)> asked =
+          <(Duration, Duration, bool)>[];
       final Completer<LocationReading> browser = Completer<LocationReading>();
       source = DeviceLocationSource(
         isWeb: true,
-        browser: ({required timeout, required maxAge}) {
-          asked.add((timeout, maxAge));
+        browser: ({required timeout, required maxAge, required precise}) {
+          asked.add((timeout, maxAge, precise));
           return browser.future;
         },
       );
@@ -321,11 +466,27 @@ void main() {
 
       expect(await first, LocationMissing.refused);
       expect(await second, LocationMissing.refused);
-      expect(asked, <(Duration, Duration)>[
-        (const Duration(seconds: 15), const Duration(minutes: 2)),
+      expect(asked, <(Duration, Duration, bool)>[
+        (const Duration(seconds: 15), const Duration(minutes: 2), false),
       ]);
       expect(await source.openSettings(), isFalse);
       expect(phone.calls, isEmpty);
+    });
+
+    test('takes no cached position for a precise read', () async {
+      // The browser cannot say how accurate its cache is before it answers.
+      final List<(Duration, bool)> asked = <(Duration, bool)>[];
+      source = DeviceLocationSource(
+        isWeb: true,
+        browser: ({required timeout, required maxAge, required precise}) async {
+          asked.add((maxAge, precise));
+          return LocationMissing.unavailable;
+        },
+      );
+
+      await read(precise: true);
+
+      expect(asked, <(Duration, bool)>[(Duration.zero, true)]);
     });
   });
 }

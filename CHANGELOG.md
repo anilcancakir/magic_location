@@ -8,8 +8,10 @@ All notable changes to this project will be documented in this file.
 
 ### Added
 
-- **Initial release, 1.0.0.** `Whereabouts.read` answers one approximate reading of where the person stands on Android, iOS 15.0 and later and the web: a `LocationFound` with latitude, longitude and accuracy, or a `LocationMissing` that says `refused`, `refusedForGood`, `switchedOff` or `unavailable`. It asks for the permission while the app is in use only, never in the background. Requires Dart 3.13 and Flutter 3.47.
-- `timeout` (15 seconds) bounds the search for a position, not the permission dialog; `maxAge` (2 minutes) lets a recent position answer at once; overlapping calls share one reading; a search ends when the app leaves the screen.
+- **Initial release, 1.0.0.** `Whereabouts.read` answers one reading, approximate by default, of where the person stands on Android, iOS 15.0 and later and the web: a `LocationFound` with latitude, longitude and accuracy, or a `LocationMissing` that says `refused`, `refusedForGood`, `switchedOff` or `unavailable`. It asks for the permission while the app is in use only, never in the background. Requires Dart 3.13 and Flutter 3.47.
+- `Whereabouts.read(precise: true)` asks for a position within about 100 m. On Android the app declares `ACCESS_FINE_LOCATION` itself (without it the read throws a `StateError`), and a person who granted the approximate location earlier is offered the upgrade at most once per installation. A known position answers only when it is within 100 m, the browser reads with high accuracy and no cache, and a person who grants the approximate location still gets a `LocationFound`.
+- On iOS a permission dialog that the system drops without an answer, for example when the person leaves the app, ends the read as `unavailable` instead of waiting for ever.
+- `timeout` (15 seconds) bounds the search for a position, not the permission dialog; `maxAge` (2 minutes) lets a recent position answer at once; overlapping calls share one reading (a precise call reads after a coarse one); a search ends when the app leaves the screen.
 - `Whereabouts.openSettings`, which opens the app's page in the phone's settings.
 - Native code of our own: `LocationManager` on Android (no Google Play services), `CLLocationManager.requestLocation` on iOS, `navigator.geolocation` on the web. Windows, macOS, Linux and tvOS answer `unavailable`. Nothing is logged.
 - `Whereabouts.fake`, whose `FakeWhereabouts` answers what a test says and records what the app asked for.

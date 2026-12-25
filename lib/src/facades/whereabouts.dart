@@ -3,7 +3,8 @@ import '../platform/device_location_source.dart';
 import '../platform/location_source.dart';
 import 'fake_whereabouts.dart';
 
-/// Where the person stands: one approximate reading, asked for by the person.
+/// Where the person stands: one reading, asked for by the person, approximate
+/// unless the app asks for a precise one.
 ///
 /// It is not called `Location` because `magic` exports `package:timezone`,
 /// which already has a `Location`.
@@ -30,7 +31,7 @@ abstract final class Whereabouts {
   static LocationSource get _source => _fake ?? _device;
 
   /// Asks for the permission when it was never answered, then reads one
-  /// approximate position and stops.
+  /// position and stops.
   ///
   /// After a refusal that the system still lets the app ask again about
   /// (Android, a browser), the next call asks again.
@@ -39,19 +40,29 @@ abstract final class Whereabouts {
   ///   person takes over the permission dialogue does not count.
   /// - [maxAge] is how old a position the device already knows may be to
   ///   answer at once. [Duration.zero] always reads anew.
+  /// - [precise] asks for a position within about 100 m instead of an
+  ///   approximate one. A person may still grant only the approximate location,
+  ///   so read [LocationFound.accuracyMeters]. A known position answers at once
+  ///   only when it is within 100 m. On Android the app declares
+  ///   `ACCESS_FINE_LOCATION` itself; a person who granted the approximate
+  ///   permission earlier is offered the upgrade at most once per installation.
   ///
-  /// Calls that overlap share one reading, with the arguments of the first. A
-  /// read ends as [LocationMissing.unavailable] when the app leaves the screen
-  /// while the position is searched.
+  /// Calls that overlap share one reading, with the arguments of the first,
+  /// except that a precise call never takes the position of a coarse one: it
+  /// reads after it, unless the coarse one ended refused or with location
+  /// services off. A read ends as [LocationMissing.unavailable] when the app
+  /// leaves the screen while the position is searched.
   ///
   /// Never throws for what a [LocationMissing] names. Throws a [StateError]
   /// for a setup mistake: an `Info.plist` without
-  /// `NSLocationWhenInUseUsageDescription`, or an Android manifest without the
-  /// location permission.
+  /// `NSLocationWhenInUseUsageDescription`, an Android manifest without the
+  /// location permission, or a precise read without `ACCESS_FINE_LOCATION` in
+  /// it.
   static Future<LocationReading> read({
     Duration timeout = const Duration(seconds: 15),
     Duration maxAge = const Duration(minutes: 2),
-  }) => _source.read(timeout: timeout, maxAge: maxAge);
+    bool precise = false,
+  }) => _source.read(timeout: timeout, maxAge: maxAge, precise: precise);
 
   /// Opens the app's page in the phone's settings, where a refused permission
   /// is turned back on, and answers whether it opened. False on the web and on

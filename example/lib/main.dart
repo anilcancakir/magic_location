@@ -10,7 +10,7 @@ const TextStyle _text = TextStyle(color: _ink, fontSize: 16);
 
 void main() => runApp(const ExampleApp());
 
-/// One button that reads where the person stands.
+/// Two buttons that read where the person stands, approximately and precisely.
 class ExampleApp extends StatelessWidget {
   const ExampleApp({super.key});
 
@@ -44,11 +44,13 @@ class _NearMePageState extends State<NearMePage> {
   LocationReading? _reading;
   bool _isReading = false;
 
-  Future<void> _read() async {
+  /// A precise read on Android needs `ACCESS_FINE_LOCATION` in the app's
+  /// manifest, see the example's README.
+  Future<void> _read({bool precise = false}) async {
     if (_isReading) return;
     setState(() => _isReading = true);
 
-    final LocationReading reading = await Whereabouts.read();
+    final LocationReading reading = await Whereabouts.read(precise: precise);
     if (!mounted) return;
 
     setState(() {
@@ -83,6 +85,11 @@ class _NearMePageState extends State<NearMePage> {
               _Button(
                 label: _isReading ? 'Reading' : 'Where am I?',
                 onTap: _read,
+              ),
+              const SizedBox(height: 16),
+              _Button(
+                label: _isReading ? 'Reading' : 'Where am I, precisely?',
+                onTap: () => unawaited(_read(precise: true)),
               ),
               if (reading == LocationMissing.refusedForGood) ...<Widget>[
                 const SizedBox(height: 16),

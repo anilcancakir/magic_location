@@ -5,4 +5,5 @@ import '../location_reading.dart';
 Future<LocationReading> readFromBrowser({
   required Duration timeout,
   required Duration maxAge,
+  required bool precise,
 }) async => LocationMissing.unavailable;

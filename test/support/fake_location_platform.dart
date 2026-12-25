@@ -17,6 +17,9 @@ class FakeLocationPlatform {
   /// Every call that reached the platform, in order.
   final List<String> calls = <String>[];
 
+  /// What the last call of each method carried.
+  final Map<String, Object?> arguments = <String, Object?>{};
+
   bool? isOn = true;
   String authorization = 'granted';
 
@@ -70,6 +73,7 @@ class FakeLocationPlatform {
 
   Future<Object?> _answer(MethodCall call) async {
     calls.add(call.method);
+    arguments[call.method] = call.arguments;
     await gates[call.method]?.future;
     if (broken == call.method) {
       throw PlatformException(code: errorCode, message: 'broken');

@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.location.Location
 import android.location.LocationManager
+import android.location.LocationRequest
 import android.os.Build
 import android.os.CancellationSignal
 import android.os.SystemClock
@@ -44,8 +45,14 @@ internal class CurrentLocation(
             .maxByOrNull { it.elapsedRealtimeNanos }
             ?.let(::describe)
 
-    /** Searches for one position. Answers null where none is found. */
-    fun fix(result: MethodChannel.Result) {
+    /**
+     * Searches for one position. Answers null where none is found. [precise]
+     * asks the provider for its best accuracy, which Android 12 and later take.
+     */
+    fun fix(
+        result: MethodChannel.Result,
+        precise: Boolean,
+    ) {
         cancel()
 
         val provider = providers().firstOrNull()
@@ -56,17 +63,20 @@ internal class CurrentLocation(
 
         val started = Search(result, CancellationSignal())
         search = started
-        LocationManagerCompat.getCurrentLocation(
-            manager,
-            provider,
-            started.signal,
-            ContextCompat.getMainExecutor(context),
-        ) { location: Location? ->
+        val executor = ContextCompat.getMainExecutor(context)
+        val found = { location: Location? ->
             // A search that was cancelled has answered already.
             if (search === started) {
                 search = null
                 result.success(location?.takeIf { it.hasAccuracy() }?.let(::describe))
             }
+        }
+
+        if (precise && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val request = LocationRequest.Builder(0).setQuality(LocationRequest.QUALITY_HIGH_ACCURACY).build()
+            manager.getCurrentLocation(provider, request, started.signal, executor) { found(it) }
+        } else {
+            LocationManagerCompat.getCurrentLocation(manager, provider, started.signal, executor) { found(it) }
         }
     }
 
@@ -81,7 +91,7 @@ internal class CurrentLocation(
         running.result.success(null)
     }
 
-    /** The enabled providers an approximate permission may read, best first. */
+    /** The enabled providers the granted permission may read, best first. */
     private fun providers(): List<String> {
         val wanted = mutableListOf<String>()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) wanted.add(LocationManager.FUSED_PROVIDER)

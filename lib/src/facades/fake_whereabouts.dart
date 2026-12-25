@@ -14,9 +14,14 @@ class FakeWhereabouts implements LocationSource {
 
   int _readCount = 0;
   int _openSettingsCount = 0;
+  bool _lastReadWasPrecise = false;
 
   /// How often the app called `Whereabouts.read`.
   int get readCount => _readCount;
+
+  /// Whether the last `Whereabouts.read` asked for a precise position. False
+  /// before the first one.
+  bool get lastReadWasPrecise => _lastReadWasPrecise;
 
   /// How often the app called `Whereabouts.openSettings`.
   int get openSettingsCount => _openSettingsCount;
@@ -25,8 +30,10 @@ class FakeWhereabouts implements LocationSource {
   Future<LocationReading> read({
     required Duration timeout,
     required Duration maxAge,
+    required bool precise,
   }) async {
     _readCount++;
+    _lastReadWasPrecise = precise;
 
     return answer;
   }
@@ -53,6 +60,17 @@ class FakeWhereabouts implements LocationSource {
 
     throw AssertionError(
       'Expected no Whereabouts.read, but it was called $_readCount time(s).',
+    );
+  }
+
+  /// Assert that the last `Whereabouts.read` was `precise: true`.
+  void assertPreciseRead() {
+    if (_lastReadWasPrecise) return;
+
+    throw AssertionError(
+      _readCount == 0
+          ? 'Expected a precise Whereabouts.read, but it was never called.'
+          : 'Expected the last Whereabouts.read to be precise, but it was not.',
     );
   }
 

@@ -15,7 +15,7 @@
 /// ```
 sealed class LocationReading {}
 
-/// One approximate position of the device.
+/// One position of the device.
 ///
 /// It has no `toString` of its own on purpose: a position that lands in a log
 /// line by accident shows nothing of where the person was.
@@ -33,7 +33,8 @@ final class LocationFound implements LocationReading {
   final double longitude;
 
   /// The radius in meters the position is within, as the device reports it.
-  /// An approximate permission gives kilometers, not meters.
+  /// An approximate permission gives kilometers, not meters, on a precise read
+  /// too.
   final double accuracyMeters;
 
   @override

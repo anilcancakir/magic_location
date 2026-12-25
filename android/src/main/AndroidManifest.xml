@@ -1,6 +1,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
   package="com.anilcancakir.magic_location">
-  <!-- Approximate, while the app is in use. No precise and no background. -->
+  <!-- Approximate, while the app is in use, and no background. An app that
+       wants precise reads declares ACCESS_FINE_LOCATION in its own manifest. -->
   <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
   <!-- The permission alone would hide the app on Google Play from devices
        without a location service. -->

@@ -15,6 +15,7 @@ import 'browser_answer.dart';
 Future<LocationReading> readFromBrowser({
   required Duration timeout,
   required Duration maxAge,
+  required bool precise,
 }) {
   final Completer<LocationReading> reading = Completer<LocationReading>();
 
@@ -32,7 +33,7 @@ Future<LocationReading> readFromBrowser({
       reading.complete(_missing(error.code));
     }).toJS,
     web.PositionOptions(
-      enableHighAccuracy: false,
+      enableHighAccuracy: precise,
       timeout: timeout.inMilliseconds,
       maximumAge: maxAge.inMilliseconds,
     ),

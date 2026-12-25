@@ -2,7 +2,7 @@
 
 <p align="center">
   <strong>Ask where the person stands, once, when they ask for something near them.</strong><br/>
-  The <code>Whereabouts</code> facade handles the permission and reads one approximate position on Android, iOS and the web, or says why it cannot, and comes with a fake for tests.
+  The <code>Whereabouts</code> facade handles the permission and reads one position, approximate unless you ask for a precise one, on Android, iOS and the web, or says why it cannot, and comes with a fake for tests.
 </p>
 
 <p align="center">
@@ -66,9 +66,17 @@ Future<String> whereAmI() async {
 
 `read` asks for the permission when it was never answered (while the app is in use only), reads one position and stops. A recent position younger than `maxAge` (2 minutes) answers at once, the search is bounded by `timeout` (15 seconds), and calls that overlap share one reading. Nothing is tracked and nothing runs in the background.
 
+`read(precise: true)` asks for a position within about 100 m, for example to put a new place on a map. On Android, declare the permission in the app's own `android/app/src/main/AndroidManifest.xml` first, or the read throws a `StateError`:
+
+```xml
+<uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
+```
+
+A person may still grant the approximate location only, so read `accuracyMeters`.
+
 `Whereabouts.openSettings()` opens the app's page in the phone's settings for `refusedForGood`. It is not called `Location` because `magic` exports `package:timezone`, which has a `Location` of its own.
 
-On Android the package asks for the approximate permission only, so a position is within about 2 km there; on iOS it asks for about 100 m. The [location page](https://anilcancakir.com/magic/docs/location/basics/location) covers each answer per platform.
+On Android a default read asks for the approximate permission only, so a position is within about 2 km there; on iOS it asks for about 100 m. The [location page](https://anilcancakir.com/magic/docs/location/basics/location) covers each answer per platform.
 
 ## Privacy
 
@@ -105,7 +113,8 @@ See the [testing guide](https://anilcancakir.com/magic/docs/location/guides/test
 | Add `NSLocationWhenInUseUsageDescription` before the first run on iOS | Without it `read` throws a `StateError`. |
 | Switch over all of `LocationReading` | Each `LocationMissing` asks for a different next step. |
 | Call `openSettings` for `refusedForGood` only | For `refused` the system still asks, on the next `read`. |
-| Do not treat `accuracyMeters` as fine | An approximate permission gives kilometers. |
+| Do not treat `accuracyMeters` as fine | An approximate permission gives kilometers, on a precise read too. |
+| Pass `precise: true` only where the meters matter | It asks the person for more, and Android needs `ACCESS_FINE_LOCATION` in the app's manifest. |
 
 ## Links
 

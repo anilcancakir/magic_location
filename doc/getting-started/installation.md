@@ -56,14 +56,20 @@ The package asks for "while using the app" only. A person can give an approximat
 <a name="android"></a>
 ## Android
 
-Nothing to do. The package's own `AndroidManifest.xml` carries these entries, and Gradle merges them into the app:
+Nothing to do for a default read. The package's own `AndroidManifest.xml` carries these entries, and Gradle merges them into the app:
 
 | Entry | Why |
 |:------|:----|
 | `android.permission.ACCESS_COARSE_LOCATION` | The approximate location. Android asks the person at the first `Whereabouts.read`. |
 | `android.hardware.location` and `.network`, not required | The permission alone would hide the app on Google Play from devices without a location service. |
 
-The package asks for the approximate permission only, so `accuracyMeters` is about 2000 m: Android blurs an approximate position to an area of about 3 square kilometers. An app that also declares and was granted `ACCESS_FINE_LOCATION` gets a finer one.
+A default read asks for the approximate permission only, so `accuracyMeters` is about 2000 m: Android blurs an approximate position to an area of about 3 square kilometers. An app that already holds `ACCESS_FINE_LOCATION` gets a finer one.
+
+An app that reads with [`precise: true`](../basics/location.md#precise-readings) declares the precise permission in its own `android/app/src/main/AndroidManifest.xml`:
+
+```xml
+<uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
+```
 
 <a name="web"></a>
 ## Web

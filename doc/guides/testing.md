@@ -45,6 +45,7 @@ void main() {
 | `answer` | What `read` answers from now on |
 | `opensSettings` | What `openSettings` answers, `true` at first |
 | `readCount` | How often `read` was called |
+| `lastReadWasPrecise` | Whether the last `read` passed `precise: true` |
 | `openSettingsCount` | How often `openSettings` was called |
 
 The fake answers at once: it has no permission dialog, no timeout and no sharing of calls.
@@ -57,6 +58,7 @@ Each assertion throws an `AssertionError` that says what happened instead.
 | Assertion | Passes when |
 |:----------|:------------|
 | `assertRead()` | The app called `Whereabouts.read` |
+| `assertPreciseRead()` | The last `Whereabouts.read` passed `precise: true` |
 | `assertNothingRead()` | The app never called it |
 | `assertSettingsOpened()` | The app called `Whereabouts.openSettings` |
 

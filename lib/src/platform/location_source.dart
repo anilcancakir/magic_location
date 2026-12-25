@@ -5,6 +5,7 @@ abstract interface class LocationSource {
   Future<LocationReading> read({
     required Duration timeout,
     required Duration maxAge,
+    required bool precise,
   });
 
   Future<bool> openSettings();
