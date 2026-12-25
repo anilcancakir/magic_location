@@ -17,6 +17,9 @@ class FakeLocationPlatform {
   /// Every call that reached the platform, in order.
   final List<String> calls = <String>[];
 
+  /// What the last call of each method carried.
+  final Map<String, Object?> arguments = <String, Object?>{};
+
   bool? isOn = true;
   String authorization = 'granted';
 
@@ -25,6 +28,10 @@ class FakeLocationPlatform {
 
   /// What `fix` answers, null for no position.
   Map<String, Object>? fix = position(latitude: 41, longitude: 29);
+
+  /// The position too coarse for a precise read that a slow `fix` holds back,
+  /// which `cancel` then answers it with.
+  Map<String, Object>? held;
 
   bool settingsOpen = true;
 
@@ -70,6 +77,7 @@ class FakeLocationPlatform {
 
   Future<Object?> _answer(MethodCall call) async {
     calls.add(call.method);
+    arguments[call.method] = call.arguments;
     await gates[call.method]?.future;
     if (broken == call.method) {
       throw PlatformException(code: errorCode, message: 'broken');
@@ -86,7 +94,7 @@ class FakeLocationPlatform {
         if (!slow) return fix;
         return (_pending = Completer<Map<String, Object>?>()).future;
       case 'cancel':
-        answerFix(null);
+        answerFix(held);
         return null;
       case 'openSettings':
         return settingsOpen;

@@ -1,7 +1,8 @@
 # magic_location install manifest (PluginInstaller DSL schema v1).
 #
 # Nothing is written into the app. There is no provider and no config, and the
-# Android entries merge in from this package's own AndroidManifest.xml.
+# Android entries merge in from this package's own AndroidManifest.xml. The
+# precise permission is the app's choice, so it is named and not written.
 #
 # The usage string of iOS is listed rather than written through
 # `native.ios.info_plist`: the value there is fixed in this file (a prompt
@@ -22,5 +23,8 @@ post_install:
 
          NSLocationWhenInUseUsageDescription
 
-    Android needs nothing: the approximate location permission comes with the
-    package.
+    Android needs nothing for a default read: the approximate location
+    permission comes with the package. Only an app that calls
+    `Whereabouts.read(precise: true)` adds this to its own AndroidManifest.xml:
+
+      <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>

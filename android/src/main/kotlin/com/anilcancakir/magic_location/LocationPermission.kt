@@ -15,10 +15,14 @@ import io.flutter.plugin.common.MethodChannel
 import io.flutter.plugin.common.PluginRegistry
 
 /**
- * The approximate location permission: answers `authorize` and `openSettings`.
+ * The location permission: answers `authorize` and `openSettings`.
  *
  * It asks for `ACCESS_COARSE_LOCATION` alone, so the system offers no precise
- * location and nothing in the background.
+ * location, unless the read is a precise one and the app declares
+ * `ACCESS_FINE_LOCATION` itself. Never anything in the background.
+ *
+ * "Granted" means the approximate location at least: a person who turns the
+ * precise one down still has an answer.
  */
 internal class LocationPermission(
     private val context: Context,
@@ -32,18 +36,35 @@ internal class LocationPermission(
         context.getSharedPreferences("magic_location", Context.MODE_PRIVATE)
     }
 
-    fun authorize(result: MethodChannel.Result) {
-        if (!isDeclared()) {
+    fun authorize(
+        result: MethodChannel.Result,
+        precise: Boolean,
+    ) {
+        val undeclared =
+            listOfNotNull(
+                Manifest.permission.ACCESS_COARSE_LOCATION,
+                Manifest.permission.ACCESS_FINE_LOCATION.takeIf { precise },
+            ).firstOrNull { !isDeclared(it) }
+        if (undeclared != null) {
             result.error(
                 "permission_not_declared",
-                "Add <uses-permission android:name=\"${Manifest.permission.ACCESS_COARSE_LOCATION}\"/> to the " +
-                    "app's AndroidManifest.xml.",
+                "Add <uses-permission android:name=\"$undeclared\"/> to the app's AndroidManifest.xml. " +
+                    "If it is there, an android:maxSdkVersion below this Android version drops it, " +
+                    "which another package's manifest can add: put tools:remove=\"android:maxSdkVersion\" on it.",
                 null,
             )
             return
         }
 
-        if (isGranted()) {
+        val coarseGranted = isGranted(Manifest.permission.ACCESS_COARSE_LOCATION)
+        val wanted =
+            PermissionRequest.of(
+                precise = precise,
+                coarseGranted = coarseGranted,
+                fineGranted = isGranted(Manifest.permission.ACCESS_FINE_LOCATION),
+                upgradeAsked = isUpgradeAsked(),
+            )
+        if (wanted.isEmpty()) {
             forgetRationale()
             result.success(PermissionAnswer.GRANTED)
             return
@@ -51,7 +72,13 @@ internal class LocationPermission(
 
         val activity = binding?.activity
         if (activity == null) {
-            result.error("no_activity", "The permission dialogue needs an activity.", null)
+            // Without one the upgrade cannot be offered, but the approximate
+            // location is there to read.
+            if (coarseGranted) {
+                result.success(PermissionAnswer.GRANTED)
+            } else {
+                result.error("no_activity", "The permission dialogue needs an activity.", null)
+            }
             return
         }
 
@@ -59,11 +86,7 @@ internal class LocationPermission(
         waiting.add(result)
         if (waiting.size > 1) return
 
-        ActivityCompat.requestPermissions(
-            activity,
-            arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION),
-            REQUEST_CODE,
-        )
+        ActivityCompat.requestPermissions(activity, wanted.toTypedArray(), REQUEST_CODE)
     }
 
     /** Opens the app's page in the settings, and answers whether it did. */
@@ -110,17 +133,26 @@ internal class LocationPermission(
     ): Boolean {
         if (requestCode != REQUEST_CODE) return false
 
-        // An empty result is an interrupted request: nobody answered it.
-        if (grantResults.isEmpty()) {
+        val granted = isGranted(Manifest.permission.ACCESS_COARSE_LOCATION)
+        // An empty result is an interrupted request: nobody answered it. With
+        // the approximate location granted before, it is still an answer.
+        if (grantResults.isEmpty() && !granted) {
             settle { it.error("interrupted", "The permission request was interrupted.", null) }
             return true
+        }
+
+        // The person was offered the precise location and chose what to share,
+        // so a later precise read does not offer it again. A refusal of both is
+        // not that choice: they may grant the approximate one later.
+        if (grantResults.isNotEmpty() && granted && Manifest.permission.ACCESS_FINE_LOCATION in permissions) {
+            noteUpgradeAsked()
         }
 
         val activity = binding?.activity
         val rationale = activity != null && noteRationale(activity)
         val answer =
             PermissionAnswer.of(
-                granted = isGranted(),
+                granted = granted,
                 rationale = rationale,
                 rationaleSeen = isRationaleSeen(),
             )
@@ -138,15 +170,14 @@ internal class LocationPermission(
         answered.forEach(answer)
     }
 
-    private fun isGranted(): Boolean =
-        ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) ==
-            PackageManager.PERMISSION_GRANTED
+    private fun isGranted(permission: String): Boolean =
+        ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
 
-    private fun isDeclared(): Boolean =
+    private fun isDeclared(permission: String): Boolean =
         context.packageManager
             .getPackageInfo(context.packageName, PackageManager.GET_PERMISSIONS)
             .requestedPermissions
-            ?.contains(Manifest.permission.ACCESS_COARSE_LOCATION) == true
+            ?.contains(permission) == true
 
     /** Whether the rationale is due now, remembered for later when it is. */
     private fun noteRationale(activity: Activity): Boolean {
@@ -173,6 +204,13 @@ internal class LocationPermission(
         }
     }
 
+    private fun isUpgradeAsked(): Boolean = preferences.getLong(UPGRADE_IN_INSTALLATION, 0) == installedAt()
+
+    /** Stamped like the rationale, so that a restored backup starts over. */
+    private fun noteUpgradeAsked() {
+        preferences.edit().putLong(UPGRADE_IN_INSTALLATION, installedAt()).apply()
+    }
+
     private fun installedAt(): Long =
         context.packageManager.getPackageInfo(context.packageName, 0).firstInstallTime
 
@@ -181,5 +219,7 @@ internal class LocationPermission(
         const val REQUEST_CODE = 0x6D6C
 
         const val RATIONALE_IN_INSTALLATION = "rationale_in_installation"
+
+        const val UPGRADE_IN_INSTALLATION = "upgrade_in_installation"
     }
 }

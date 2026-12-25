@@ -1,6 +1,6 @@
 # magic_location
 
-> One approximate reading of where the person stands, for Flutter apps on Android, iOS and the web: `Whereabouts.read` asks for the permission, reads one position and stops, or answers why not. `Whereabouts.fake` stands in for the device in a test.
+> One reading of where the person stands, approximate unless the app asks for a precise one, for Flutter apps on Android, iOS and the web: `Whereabouts.read` asks for the permission, reads one position and stops, or answers why not. `Whereabouts.fake` stands in for the device in a test.
 
 **Stack**: Flutter >=3.47.0 · Dart >=3.13.0 · Runtime deps: magic (`MagicPlatform.isTvOS` only), web; dowel runs the installer. Needs no provider and no Magic boot; the dependencies of `magic` (`go_router`, `dio`, `flutter_secure_storage` and others) must fit the app's versions.
 
@@ -11,7 +11,7 @@ flutter pub add magic_location
 ```
 
 - iOS: add `NSLocationWhenInUseUsageDescription` to `ios/Runner/Info.plist`.
-- Android: nothing; `ACCESS_COARSE_LOCATION` is in the package's manifest. There is no provider to register.
+- Android: nothing for a default read; `ACCESS_COARSE_LOCATION` is in the package's manifest. For `precise: true` the app declares `ACCESS_FINE_LOCATION` in its own manifest. There is no provider to register.
 
 ```dart
 import 'package:magic_location/magic_location.dart';
@@ -30,23 +30,25 @@ Future<void> nearMe(void Function(double latitude, double longitude) search) asy
 
 ## API
 
-- `Whereabouts.read({Duration timeout = 15 s, Duration maxAge = 2 min})` returns `Future<LocationReading>`: asks for the permission when it was never answered (in use only), then one approximate position. A known position younger than `maxAge` answers at once. `timeout` bounds the search, not the permission dialog. Overlapping calls share one reading.
-- `LocationReading` is sealed: `LocationFound(latitude, longitude, accuracyMeters)` (WGS 84 degrees, meters) or the enum `LocationMissing`: `refused` (asked again next time), `refusedForGood` (only the settings), `switchedOff` (location services off), `unavailable` (no signal, no answer in time, no hardware, restriction, app not on screen, unsupported platform).
+- `Whereabouts.read({Duration timeout = 15 s, Duration maxAge = 2 min, bool precise = false})` returns `Future<LocationReading>`: asks for the permission when it was never answered (in use only), then one position. A known position younger than `maxAge` answers at once (on a precise read only when within 100 m); `Duration.zero` always starts a search, which Android itself may still answer with a position up to 30 s old. `timeout` bounds the search, not the permission dialog. Overlapping calls share one reading, except that a precise call reads after a coarse one.
+- `precise: true` asks for about 100 m: Android requests fine and coarse together and offers an approximate grant the upgrade once per installation, and with the fine permission asks GPS past an answer coarser than 100 m and answers the best position it has by `timeout`; iOS never asks for temporary full accuracy; the web reads with `enableHighAccuracy` and no cache. An approximate grant still answers `LocationFound`.
+- `LocationReading` is sealed: `LocationFound(latitude, longitude, accuracyMeters)` (WGS 84 degrees, meters) or the enum `LocationMissing`: `refused` (asked again next time), `refusedForGood` (only the settings), `switchedOff` (location services off), `unavailable` (a retry may mend it: no signal, no answer in time, app not on screen, permission dialog dropped), `unsupported` (no retry mends it: no location hardware, iOS restriction, browser without geolocation or an insecure page, other platforms).
 - `Whereabouts.openSettings()` returns `Future<bool>`: the app's page in the settings; false on the web, desktop and tvOS.
-- Throws `StateError` only for a setup mistake (no `NSLocationWhenInUseUsageDescription`, or the Android permission removed from the manifest).
+- Throws `StateError` only for a setup mistake (no `NSLocationWhenInUseUsageDescription`, the Android permission removed from the manifest, or `precise: true` without `ACCESS_FINE_LOCATION`; a permission dropped by `android:maxSdkVersion` counts as missing).
 
 ## Platforms
 
-- Android: `LocationManager`, no Google Play services, approximate permission only, accuracy about 2 km. iOS 15.0 and later: `CLLocationManager.requestLocation`, about 100 m, a reduced-accuracy grant counts as found, any refusal is `refusedForGood`. Web: `navigator.geolocation` on `https` or `localhost`. Windows, macOS, Linux and tvOS answer `unavailable`.
+- Android: `LocationManager`, no Google Play services; a default read uses the approximate permission, accuracy about 2 km. iOS 15.0 and later: `CLLocationManager.requestLocation`, about 100 m, a reduced-accuracy grant counts as found, any refusal is `refusedForGood`, a dialog iOS drops is `unavailable`. Web: `navigator.geolocation` on `https` or `localhost`. Windows, macOS, Linux and tvOS answer `unsupported`.
 - No tracking, no background, no geocoding, no maps, no geofences. Nothing is logged.
 
 ## Testing API
 
-- `Whereabouts.fake(LocationReading answer)` returns a `FakeWhereabouts` until `Whereabouts.unfake()`; set `answer` and `opensSettings`, read `readCount` and `openSettingsCount`, assert with `assertRead()`, `assertNothingRead()`, `assertSettingsOpened()`.
+- `Whereabouts.fake(LocationReading answer)` returns a `FakeWhereabouts` until `Whereabouts.unfake()`; set `answer` and `opensSettings`, read `readCount`, `lastReadWasPrecise` and `openSettingsCount`, assert with `assertRead()`, `assertPreciseRead()`, `assertNothingRead()`, `assertSettingsOpened()`.
 
 ## Rules for agents
 
 - Import only `package:magic_location/magic_location.dart`; everything under `src/` is private.
 - Call `read` from something the person did.
 - Handle all of `LocationReading`; offer `openSettings` only for `refusedForGood`.
-- Do not treat `accuracyMeters` as fine: it can be kilometers.
+- Do not treat `accuracyMeters` as fine: it can be kilometers, on a precise read too.
+- Pass `precise: true` only where the meters matter.

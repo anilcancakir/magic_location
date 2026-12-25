@@ -33,9 +33,9 @@ class MagicLocationPlugin :
     ) {
         when (call.method) {
             "isOn" -> result.success(location.isOn())
-            "authorize" -> permission.authorize(result)
-            "lastFix" -> result.success(location.lastFix())
-            "fix" -> location.fix(result)
+            "authorize" -> permission.authorize(result, call.argument<Boolean>("precise")!!)
+            "lastFix" -> result.success(location.lastFix(call.argument<Boolean>("precise")!!))
+            "fix" -> location.fix(result, call.argument<Boolean>("precise")!!)
             "cancel" -> {
                 location.cancel()
                 result.success(null)

@@ -14,6 +14,21 @@ void main() {
     expect(fake.readCount, 2);
   });
 
+  test('records whether the last read was precise', () async {
+    final FakeWhereabouts fake = Whereabouts.fake(LocationMissing.refused);
+
+    expect(fake.lastReadWasPrecise, isFalse);
+    expect(fake.assertPreciseRead, throwsAssertionError);
+
+    await Whereabouts.read(precise: true);
+    expect(fake.lastReadWasPrecise, isTrue);
+    fake.assertPreciseRead();
+
+    await Whereabouts.read();
+    expect(fake.lastReadWasPrecise, isFalse);
+    expect(fake.assertPreciseRead, throwsAssertionError);
+  });
+
   test('records the settings and answers whether they opened', () async {
     final FakeWhereabouts fake = Whereabouts.fake(LocationMissing.refused);
 

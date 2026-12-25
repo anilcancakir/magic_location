@@ -29,6 +29,12 @@ void main() {
     expect(phone.calls, contains('openSettings'));
   });
 
+  test('a precise read reaches the phone as one', () async {
+    await Whereabouts.read(precise: true);
+
+    expect(phone.arguments['fix'], <String, Object>{'precise': true});
+  });
+
   test('a fake stands in until unfake', () async {
     final FakeWhereabouts fake = Whereabouts.fake(LocationMissing.refused);
 
@@ -48,6 +54,7 @@ void main() {
       LocationMissing.refusedForGood => 'for good',
       LocationMissing.switchedOff => 'off',
       LocationMissing.unavailable => 'unavailable',
+      LocationMissing.unsupported => 'unsupported',
     };
 
     expect(say(_here), '41.0,29.0,100.0');

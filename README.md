@@ -2,7 +2,7 @@
 
 <p align="center">
   <strong>Ask where the person stands, once, when they ask for something near them.</strong><br/>
-  The <code>Whereabouts</code> facade handles the permission and reads one approximate position on Android, iOS and the web, or says why it cannot, and comes with a fake for tests.
+  The <code>Whereabouts</code> facade handles the permission and reads one position, approximate unless you ask for a precise one, on Android, iOS and the web, or says why it cannot, and comes with a fake for tests.
 </p>
 
 <p align="center">
@@ -27,7 +27,7 @@
 | Install | `flutter pub add magic_location`, then the usage string on iOS |
 | Import | `package:magic_location/magic_location.dart` |
 | Entry points | `Whereabouts` (facade), `LocationReading` (`LocationFound`, `LocationMissing`), `FakeWhereabouts` (what `Whereabouts.fake` returns) |
-| Platforms | Android, iOS 15.0 and later, and the web. Other platforms build and answer "unavailable". |
+| Platforms | Android, iOS 15.0 and later, and the web. Other platforms build and answer "unsupported". |
 | Requires | Dart >=3.13, Flutter >=3.47. The app does not have to be a Magic app: there is no provider to register and no Magic boot to wait for. |
 | Dependencies | `magic` (the tvOS check), `web` (the browser), `dowel` (runs the installer). `magic` brings its own, such as `go_router`, `dio` and `flutter_secure_storage`, and their versions must fit the app's |
 | License | MIT |
@@ -59,16 +59,25 @@ Future<String> whereAmI() async {
     LocationMissing.refused => 'Not without your permission.',
     LocationMissing.refusedForGood => 'Turn it on in the settings.',
     LocationMissing.switchedOff => 'Location services are off.',
-    LocationMissing.unavailable => 'Not available here.',
+    LocationMissing.unavailable => 'No position this time, try again.',
+    LocationMissing.unsupported => 'Not available here.',
   };
 }
 ```
 
 `read` asks for the permission when it was never answered (while the app is in use only), reads one position and stops. A recent position younger than `maxAge` (2 minutes) answers at once, the search is bounded by `timeout` (15 seconds), and calls that overlap share one reading. Nothing is tracked and nothing runs in the background.
 
+`read(precise: true)` asks for a position within about 100 m, for example to put a new place on a map. On Android, declare the permission in the app's own `android/app/src/main/AndroidManifest.xml` first, or the read throws a `StateError`:
+
+```xml
+<uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
+```
+
+A person may still grant the approximate location only, so read `accuracyMeters`.
+
 `Whereabouts.openSettings()` opens the app's page in the phone's settings for `refusedForGood`. It is not called `Location` because `magic` exports `package:timezone`, which has a `Location` of its own.
 
-On Android the package asks for the approximate permission only, so a position is within about 2 km there; on iOS it asks for about 100 m. The [location page](https://anilcancakir.com/magic/docs/location/basics/location) covers each answer per platform.
+On Android a default read asks for the approximate permission only, so a position is within about 2 km there; on iOS it asks for about 100 m. The [location page](https://anilcancakir.com/magic/docs/location/basics/location) covers each answer per platform.
 
 ## Privacy
 
@@ -85,10 +94,10 @@ void main() {
 
   test('an app without the location asks for a city', () async {
     final FakeWhereabouts whereabouts = Whereabouts.fake(
-      LocationMissing.unavailable,
+      LocationMissing.unsupported,
     );
 
-    expect(await Whereabouts.read(), LocationMissing.unavailable);
+    expect(await Whereabouts.read(), LocationMissing.unsupported);
     whereabouts.assertRead();
   });
 }
@@ -105,7 +114,8 @@ See the [testing guide](https://anilcancakir.com/magic/docs/location/guides/test
 | Add `NSLocationWhenInUseUsageDescription` before the first run on iOS | Without it `read` throws a `StateError`. |
 | Switch over all of `LocationReading` | Each `LocationMissing` asks for a different next step. |
 | Call `openSettings` for `refusedForGood` only | For `refused` the system still asks, on the next `read`. |
-| Do not treat `accuracyMeters` as fine | An approximate permission gives kilometers. |
+| Do not treat `accuracyMeters` as fine | An approximate permission gives kilometers, on a precise read too. |
+| Pass `precise: true` only where the meters matter | It asks the person for more, and Android needs `ACCESS_FINE_LOCATION` in the app's manifest. |
 
 ## Links
 

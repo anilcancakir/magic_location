@@ -1,5 +1,5 @@
 name: magic_location
-description: "One approximate reading of where the person stands on Android, iOS and the web, asked for by the person, with the permission handled and a fake for tests."
+description: "One reading of where the person stands on Android, iOS and the web, approximate or precise, with the permission handled and a fake for tests."
 version: 1.0.0
 homepage: https://anilcancakir.com/magic/location
 repository: https://github.com/anilcancakir/magic_location

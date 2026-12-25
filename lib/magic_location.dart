@@ -1,5 +1,5 @@
-/// One approximate reading of where the person stands, on Android, iOS and the
-/// web.
+/// One reading of where the person stands, on Android, iOS and the web,
+/// approximate unless the app asks for a precise one.
 ///
 /// `Whereabouts.read` asks for the permission when it was never answered and
 /// reads one position; `Whereabouts.fake` stands in for the device in a test.

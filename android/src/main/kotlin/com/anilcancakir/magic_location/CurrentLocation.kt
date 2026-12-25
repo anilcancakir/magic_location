@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.location.Location
 import android.location.LocationManager
+import android.location.LocationRequest
 import android.os.Build
 import android.os.CancellationSignal
 import android.os.SystemClock
@@ -25,8 +26,11 @@ internal class CurrentLocation(
         context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
     }
 
-    /** The one search under way. */
-    private var search: Search? = null
+    /** The last search, which a `cancel` ends when it is still under way. */
+    private var search: PositionSearch? = null
+
+    /** Stops what [search] asked the platform last. */
+    private var signal = CancellationSignal()
 
     /** Null where the device has no location service at all. */
     fun isOn(): Boolean? =
@@ -36,52 +40,61 @@ internal class CurrentLocation(
             null
         }
 
-    /** The youngest position the device already knows, or null. */
-    fun lastFix(): Map<String, Any>? =
-        providers()
-            .mapNotNull { manager.getLastKnownLocation(it) }
-            .filter { it.hasAccuracy() }
-            .maxByOrNull { it.elapsedRealtimeNanos }
+    /** The position the device already knows that serves the read, or null. */
+    fun lastFix(precise: Boolean): Map<String, Any>? =
+        KnownPosition
+            .of(providers().mapNotNull { positionOf(manager.getLastKnownLocation(it)) }, precise)
             ?.let(::describe)
 
-    /** Searches for one position. Answers null where none is found. */
-    fun fix(result: MethodChannel.Result) {
+    /**
+     * Searches for one position. Answers null where none is found. [precise]
+     * asks the provider for its best accuracy, which Android 12 and later take,
+     * and with the precise permission goes on to GPS past a coarser answer.
+     */
+    fun fix(
+        result: MethodChannel.Result,
+        precise: Boolean,
+    ) {
         cancel()
 
-        val provider = providers().firstOrNull()
-        if (provider == null) {
-            result.success(null)
-            return
-        }
-
-        val started = Search(result, CancellationSignal())
+        val started =
+            PositionSearch(
+                providers = PositionSearch.providers(providers(), untilPrecise = precise && hasPrecise()),
+                ask = { provider, found -> ask(provider, precise, found) },
+                answer = { result.success(it?.let(::describe)) },
+                fail = { result.error("error", it.message, null) },
+            )
         search = started
-        LocationManagerCompat.getCurrentLocation(
-            manager,
-            provider,
-            started.signal,
-            ContextCompat.getMainExecutor(context),
-        ) { location: Location? ->
-            // A search that was cancelled has answered already.
-            if (search === started) {
-                search = null
-                result.success(location?.takeIf { it.hasAccuracy() }?.let(::describe))
-            }
-        }
+        started.start()
     }
 
     /**
-     * Stops the search and answers it with null: a cancelled signal calls
-     * nobody back.
+     * Stops the search and answers it with the position it holds, or null: a
+     * cancelled signal calls nobody back. Does nothing once it has answered.
      */
     fun cancel() {
-        val running = search ?: return
+        search?.finish()
         search = null
-        running.signal.cancel()
-        running.result.success(null)
+        signal.cancel()
     }
 
-    /** The enabled providers an approximate permission may read, best first. */
+    private fun ask(
+        provider: String,
+        precise: Boolean,
+        found: (Position?) -> Unit,
+    ) {
+        signal = CancellationSignal()
+        val executor = ContextCompat.getMainExecutor(context)
+
+        if (precise && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val request = LocationRequest.Builder(0).setQuality(LocationRequest.QUALITY_HIGH_ACCURACY).build()
+            manager.getCurrentLocation(provider, request, signal, executor) { found(positionOf(it)) }
+        } else {
+            LocationManagerCompat.getCurrentLocation(manager, provider, signal, executor) { found(positionOf(it)) }
+        }
+    }
+
+    /** The enabled providers the granted permission may read, best first. */
     private fun providers(): List<String> {
         val wanted = mutableListOf<String>()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) wanted.add(LocationManager.FUSED_PROVIDER)
@@ -99,18 +112,19 @@ internal class CurrentLocation(
         ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) ==
             PackageManager.PERMISSION_GRANTED
 
-    private fun describe(location: Location): Map<String, Any> =
-        mapOf(
-            "latitude" to location.latitude,
-            "longitude" to location.longitude,
-            "accuracy" to location.accuracy.toDouble(),
-            "age" to (SystemClock.elapsedRealtimeNanos() - location.elapsedRealtimeNanos) / NANOS_PER_MILLI,
-        )
+    /** Null without a position, and for one that does not say how accurate it is. */
+    private fun positionOf(location: Location?): Position? =
+        location?.takeIf { it.hasAccuracy() }?.let {
+            Position(it.latitude, it.longitude, it.accuracy.toDouble(), it.elapsedRealtimeNanos)
+        }
 
-    private class Search(
-        val result: MethodChannel.Result,
-        val signal: CancellationSignal,
-    )
+    private fun describe(position: Position): Map<String, Any> =
+        mapOf(
+            "latitude" to position.latitude,
+            "longitude" to position.longitude,
+            "accuracy" to position.accuracy,
+            "age" to (SystemClock.elapsedRealtimeNanos() - position.takenAtNanos) / NANOS_PER_MILLI,
+        )
 
     private companion object {
         const val NANOS_PER_MILLI = 1_000_000L
