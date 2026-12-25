@@ -1,0 +1,16 @@
+name: magic_location_example
+description: Reads where the person stands with Whereabouts.read behind a button and shows the answer.
+publish_to: 'none'
+
+environment:
+  sdk: ">=3.13.0 <4.0.0"
+  flutter: ">=3.47.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  magic_location:
+    path: ../
+
+dev_dependencies:
+  flutter_lints: ^6.0.0

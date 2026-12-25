@@ -1,0 +1,79 @@
+# Installation
+
+Add `magic_location` to a Flutter app, write the usage string of iOS and check what each platform gives.
+
+- [Install](#install)
+- [Requirements](#requirements)
+- [iOS](#ios)
+- [Android](#android)
+- [Web](#web)
+- [Related Documentation](#related-documentation)
+
+<a name="install"></a>
+## Install
+
+```bash
+flutter pub add magic_location
+```
+
+```dart
+import 'package:magic_location/magic_location.dart';
+```
+
+The barrel is the only import; everything under `src/` is private. `Whereabouts` is a static facade: there is no provider to register and no config. In a Magic app you can also run the installer, which registers the package with dowel and prints the steps below:
+
+```bash
+dart run magic:dowel plugin:install magic_location
+```
+
+<a name="requirements"></a>
+## Requirements
+
+| Requirement | Value |
+|:------------|:------|
+| Dart | `>=3.13.0` |
+| Flutter | `>=3.47.0` |
+| Android | Every version Flutter supports, without Google Play services |
+| iOS | 15.0 and later |
+| Web | A secure context (`https` or `localhost`) |
+| CocoaPods | Works for this package, but `magic` brings `app_settings`, which has no podspec from 8.0.0 on. An app that builds with a `Podfile` adds `app_settings: ^7.0.0` to its own dependencies. Swift Package Manager needs nothing |
+| Dependencies | `magic` (the tvOS check), `web` and `dowel`, pulled in automatically. The app does not have to be a Magic app, but `magic` brings its own dependencies, such as `go_router`, `dio` and `flutter_secure_storage`, and their versions must fit the app's |
+
+<a name="ios"></a>
+## iOS
+
+Say in `ios/Runner/Info.plist` why the app reads the location, in the app's own words:
+
+```xml
+<key>NSLocationWhenInUseUsageDescription</key>
+<string>Your location shows what is near you.</string>
+```
+
+The system shows it in its permission prompt, and never shows one without it: `Whereabouts.read` then throws a `StateError` that names the key. The installer does not write it, because the words are the app's. An app in more than one language translates it in `InfoPlist.strings`.
+
+The package asks for "while using the app" only. A person can give an approximate location instead of the precise one, and that counts as found.
+
+<a name="android"></a>
+## Android
+
+Nothing to do. The package's own `AndroidManifest.xml` carries these entries, and Gradle merges them into the app:
+
+| Entry | Why |
+|:------|:----|
+| `android.permission.ACCESS_COARSE_LOCATION` | The approximate location. Android asks the person at the first `Whereabouts.read`. |
+| `android.hardware.location` and `.network`, not required | The permission alone would hide the app on Google Play from devices without a location service. |
+
+The package asks for the approximate permission only, so `accuracyMeters` is about 2000 m: Android blurs an approximate position to an area of about 3 square kilometers. An app that also declares and was granted `ACCESS_FINE_LOCATION` gets a finer one.
+
+<a name="web"></a>
+## Web
+
+`Whereabouts.read` uses `navigator.geolocation`, and the browser shows its own prompt. It works on `https` and on `localhost` only; an insecure page is refused.
+
+Windows, macOS, Linux and tvOS answer `LocationMissing.unavailable`.
+
+<a name="related-documentation"></a>
+## Related Documentation
+
+- [Location](../basics/location.md): reading, the answers and the settings.
+- [Testing](../guides/testing.md): testing without a device.
